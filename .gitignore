@@ -1,0 +1,18 @@
+# Private: whoever has this key can sign fake updates of the phone app
+android/key/
+*.keystore
+*.jks
+
+# Finished app, made by the build
+/Sofa/
+/build/
+
+# First version, a website. Not used
+/archive/
+
+node_modules/
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.log

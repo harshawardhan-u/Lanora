@@ -1,0 +1,155 @@
+// A pretend phone talks to a real laptop core on this computer only (127.0.0.1): pairing, watching, control, and unwelcome visitors.
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Runtime.InteropServices;
+using System.Security.Authentication;
+using System.Text;
+using System.Threading;
+
+namespace Sofa {
+  sealed class Fake : IDisposable {
+    readonly TcpClient tcp = new TcpClient(); readonly SslStream ssl; public byte[] Fp;
+    public readonly BlockingCollection<J> Inbox = new BlockingCollection<J>(); public readonly List<byte[]> Video = new List<byte[]>(); public int Keys, SoundBytes; public volatile bool Closed; public int ReadDelay, Hold; readonly Queue<long> held = new Queue<long>(); public readonly List<long> Late = new List<long>();
+    public Fake(int port) {
+      tcp.Connect(IPAddress.Loopback, port); tcp.NoDelay = true;
+      ssl = new SslStream(tcp.GetStream(), false, (o, cert, chain, e) => { Fp = Identity.Fingerprint(cert); return true; });
+      ssl.AuthenticateAsClient("Sofa", null, SslProtocols.Tls12, false);
+      new Thread(() => { try { var h = new byte[5]; while (Fill(h)) { var d = new byte[h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3]]; if (!Fill(d)) break; if (h[4] == 1) Inbox.Add(J.Parse(Encoding.UTF8.GetString(d))); else if (h[4] == 2) { long t = 0; for (int i = 0; i < 8; i++) t = t << 8 | d[1 + i]; lock (Video) { Video.Add(d.Skip(9).ToArray()); Keys += d[0]; Late.Add(System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000000) - t); } if (ReadDelay > 0) Thread.Sleep(ReadDelay); held.Enqueue(t); while (held.Count > Hold) Send(new J("seen").With("p", held.Dequeue())); } else SoundBytes += d.Length; } } catch (Exception) { } Closed = true; }) { IsBackground = true }.Start();
+    }
+    bool Fill(byte[] b) { int at = 0; while (at < b.Length) { int n = ssl.Read(b, at, b.Length - at); if (n <= 0) return false; at += n; } return true; }
+    public void Raw(byte[] b) { try { ssl.Write(b, 0, b.Length); } catch (Exception) { } }
+    public void Send(J j) { var d = Encoding.UTF8.GetBytes(j.ToString()); Raw(new[] { (byte)(d.Length >> 24), (byte)(d.Length >> 16), (byte)(d.Length >> 8), (byte)d.Length, (byte)1 }.Concat(d).ToArray()); }
+    public J Wait(string type, int ms = 4000, Func<J, bool> ok = null) { var end = Util.Now() + ms; J j; while (Inbox.TryTake(out j, (int)Math.Max(1, end - Util.Now()))) if (j.S("t") == type && (ok == null || ok(j))) return j; return new J(); }
+    public bool Gone(int ms = 3000) { for (int i = 0; i < ms / 20 && !Closed; i++) Thread.Sleep(20); return Closed; }
+    public void Dispose() { tcp.Close(); }
+  }
+
+  static class LinkTest {
+    static int failed;
+    static void Is(bool ok, string what) { Console.WriteLine((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+
+    // Shows made-up pictures: calm, then a lot of movement, then calm again, a few times. What the phone gets last must be what was shown last.
+    static void Freeze(Hub hub, int port, string id, string token, int hold) {
+      Share.Stage = new Stage();
+      try {
+        using (var f = new Fake(port) { Hold = hold == 60 ? 0 : hold }) {
+          f.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); f.Wait("screen"); int w = hub.Share.Info.ScreenWidth, h = hub.Share.Info.ScreenHeight; var good = new List<string>(); var pic = new byte[w * h * 4]; var random = new Random(4);
+          var decoded = new byte[3]; PictureCallback seen = (u, d, a, b, st) => Marshal.Copy(d + st * (b / 2) + a / 2 * 4, decoded, 0, 3); var dec = Engine.SofaDecoderStart(seen, IntPtr.Zero); int done = 0;
+          for (int turn = 0; turn < 4; turn++) {
+            byte shade = (byte)(40 + turn * 55); if (turn == 1) f.Hold = hold; // 60: this phone suddenly stops answering
+            for (int k = 0; k < 25; k++) { // a new window: the whole picture changes, and changes again
+              for (int i = 0; i < pic.Length; i += 4096) pic[i] = (byte)random.Next(256);
+              if (k == 24 || k % 6 == 0) for (int i = 0; i < pic.Length; i++) pic[i] = k == 24 ? shade : (byte)((i / 64 + k * 9) & 255);
+              hub.Share.Feed(pic); Thread.Sleep(12);
+            }
+            Thread.Sleep(1500);
+            List<byte[]> v; lock (f.Video) v = f.Video.ToList(); for (; done < v.Count; done++) Engine.SofaDecoderPush(dec, v[done], v[done].Length, done);
+            good.Add(Math.Abs(decoded[0] - shade) < 12 ? "yes" : "FROZEN");
+          }
+          Engine.SofaDecoderStop(dec); GC.KeepAlive(seen);
+          Is(good.All(g => g == "yes"), (hold == 60 ? "a phone that stops answering" : "a phone that keeps " + hold + " pictures back") + " still gets every new window: " + string.Join(" ", good) + ", " + done + " pictures");
+        }
+      } finally { Thread.Sleep(300); Share.Stage = null; }
+    }
+
+    static int Main() {
+      Console.OutputEncoding = Encoding.UTF8;
+      var folder = Path.Combine(Path.GetTempPath(), "sofa-link-" + Util.NewId(4));
+      var hub = new Hub(folder, IPAddress.Loopback, 0); hub.Start(); int port = hub.Server.ActualPort;
+      Pairing asked = null; hub.PairChanged += p => asked = p;
+      string id = "phone-" + Util.NewId();
+      try {
+        // Strangers
+        using (var f = new Fake(port)) { f.Send(new J("pair").With("id", id).With("name", "Test phone")); Is(f.Wait("no").S("why") == "closed", "nobody can be added unless the laptop's Add window is open"); }
+        using (var f = new Fake(port)) { f.Send(new J("hello").With("id", id).With("token", "x")); Is(f.Wait("no").S("why") == "unknown" && f.Gone(), "an unknown phone is turned away"); }
+        using (var f = new Fake(port)) { f.Send(new J("run").With("id", "x")); Is(f.Gone(), "commands from a stranger close the line"); }
+        using (var f = new Fake(port)) { f.Raw(new byte[] { 0x7f, 0xff, 0xff, 0xff, 1 }); Is(f.Gone(), "a huge message from a stranger closes the line"); }
+        Is(Server.Home(IPAddress.Parse("192.168.0.9")) && Server.Home(IPAddress.Parse("10.1.2.3")) && !Server.Home(IPAddress.Parse("8.8.8.8")) && !Server.Home(IPAddress.Parse("172.32.0.1")), "only home addresses are let in");
+
+        // Pairing
+        string token;
+        hub.OpenPairing();
+        using (var f = new Fake(port)) {
+          f.Send(new J("pair").With("id", id).With("name", "Test phone").With("kind", "phone"));
+          var commit = f.Wait("commit").S("c"); var mine = Util.Random(32);
+          f.Send(new J("nonce").With("n", Util.Hex(mine)));
+          var reveal = f.Wait("reveal").S("n"); var theirs = Enumerable.Range(0, reveal.Length / 2).Select(i => Convert.ToByte(reveal.Substring(i * 2, 2), 16)).ToArray();
+          Is(commit.Length == 64 && commit == Util.Hex(PairCode.Commit(theirs, f.Fp, id)), "the laptop's promise checks out");
+          var number = PairCode.Number(f.Fp, id, theirs, mine); Thread.Sleep(50);
+          Is(asked != null && asked.Number == number, "both screens show the same number: " + number);
+          Is(PairCode.Number(Util.Random(32), id, theirs, mine) != number, "with someone in between, the numbers differ");
+          using (var g = new Fake(port)) { g.Send(new J("pair").With("id", "other-device").With("name", "Other")); Is(g.Wait("no").S("why") == "busy", "a second phone cannot sneak in at the same time"); }
+          f.Send(new J("match")); Is(f.Wait("paired", 500).Count == 0, "one yes is not enough");
+          hub.SayMatch(); var paired = f.Wait("paired"); token = paired.S("token"); Is(token.Length == 64 && hub.Store.Devices.Count == 1, "after both say yes, the phone is added");
+        }
+        Is(!File.ReadAllText(Path.Combine(folder, "sofa.json")).Contains(token), "the laptop's file does not contain the phone's key");
+
+        // Everyday use
+        var cmd = hub.Keep("Wait a little", "teal", "spark", new List<Step> { new Step { Type = "scroll", Amount = 0, Exe = "no-such-app.exe", App = "Nothing", WindowClass = "none" } }, "");
+        using (var line = new Fake(port)) using (var view = new Fake(port)) {
+          var hello = new J("hello").With("id", id).With("token", token);
+          line.Send(hello); var w = line.Wait("welcome"); Is(w.A("commands").Count == 1 && w.A("commands")[0].S("name") == "Wait a little", "the phone gets its commands");
+          Is(!w.ToString().Contains("no-such-app"), "inner details stay on the laptop");
+          int sent = 0;
+
+          // The mouse pad: works without watching, but only after the phone says so, and Stop on the laptop ends it. Nothing here reaches the real mouse.
+          var got = new List<INPUT>(); Input.Divert = list => { lock (got) got.AddRange(list); foreach (var k in list) if (k.Type == 0 && (k.Data.Mouse.Flags & 1) != 0) { int l = Win.GetSystemMetrics(76), t = Win.GetSystemMetrics(77); Share.Stage.Cursor = new POINT { X = (int)Math.Round(l + k.Data.Mouse.X / 65535.0 * (Win.GetSystemMetrics(78) - 1)), Y = (int)Math.Round(t + k.Data.Mouse.Y / 65535.0 * (Win.GetSystemMetrics(79) - 1)) }; } };
+          Share.Stage = new Stage { Cursor = new POINT { X = 400, Y = 300 } }; int across = Win.GetSystemMetrics(0); Func<int> flags = () => { lock (got) { int f = 0; foreach (var k in got) f |= k.Type == 0 ? k.Data.Mouse.Flags & 0xFF : 0x1000; return f; } }; Action clear = () => { lock (got) got.Clear(); };
+          line.Send(new J("m").With("a", "move").With("dx", .1).With("dy", 0)); Thread.Sleep(150); Is(flags() == 0, "the mouse stays still until the phone opens its mouse pad");
+          line.Send(new J("hands").With("on", true)); Thread.Sleep(150); Is(hub.Holding.Count == 1, "the laptop knows who holds the mouse");
+          line.Send(new J("m").With("a", "move").With("dx", .1).With("dy", .05)); Thread.Sleep(150); Is(Math.Abs(Share.Stage.Cursor.X - 400 - across * .1) <= 1 && Share.Stage.Cursor.Y > 310, "the mouse pad moves the pointer from where it is");
+          int from = Share.Stage.Cursor.X; for (int k = 0; k < 40; k++) line.Send(new J("m").With("a", "move").With("dx", .4 / across).With("dy", 0)); Thread.Sleep(250); Is(Math.Abs(Share.Stage.Cursor.X - from - 16) <= 1, "very slow movements add up: " + (Share.Stage.Cursor.X - from) + " of 16 dots");
+          line.Send(new J("m").With("a", "move").With("dx", -1).With("dy", -1)); line.Send(new J("m").With("a", "move").With("dx", -1).With("dy", -1)); Thread.Sleep(150); Is(Share.Stage.Cursor.X == Win.GetSystemMetrics(76) && Share.Stage.Cursor.Y == Win.GetSystemMetrics(77), "the pointer stops at the edge");
+          clear(); line.Send(new J("m").With("a", "click").With("b", "right")); Thread.Sleep(200); Is(flags() == 0x18, "right button"); clear(); line.Send(new J("m").With("a", "click").With("b", "middle")); Thread.Sleep(200); Is(flags() == 0x60, "middle button"); clear(); line.Send(new J("m").With("a", "down")); line.Send(new J("m").With("a", "up")); line.Send(new J("key").With("v", "Ctrl+C")); Thread.Sleep(250); Is(flags() == 0x1006, "hold, let go, and keys");
+          hub.StopAll(); Is(line.Wait("off").S("why").Contains("Stopped") && hub.Holding.Count == 0, "Stop on the laptop takes the mouse back"); clear(); line.Send(new J("m").With("a", "click")); Thread.Sleep(150); Is(flags() == 0, "and later clicks are ignored");
+          hub.FullControl = false; line.Send(new J("hands").With("on", true)); Is(line.Wait("off").S("why").Contains("switched off") && hub.Holding.Count == 0, "with free control switched off there is no mouse pad"); hub.FullControl = true;
+          using (var other = new Fake(port)) { other.Send(hello); other.Wait("welcome"); other.Send(new J("hands").With("on", true)); Thread.Sleep(150); Is(hub.Holding.Count == 1, "the phone comes back and carries on"); } Thread.Sleep(300); Is(hub.Holding.Count == 0, "a phone that disappears lets go of the mouse");
+          Share.Stage = null; Input.Divert = null;
+          view.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); var screen = view.Wait("screen", 8000); Is(screen.I("w") > 0, "watching starts: " + screen.I("w") + "x" + screen.I("h"));
+          view.Send(new J("sound").With("on", true));
+          var cu = view.Wait("cursor"); var fo = view.Wait("focus"); Is(cu.ContainsKey("x") && fo.ContainsKey("x1"), "the phone knows where the action is");
+          POINT home; Win.GetCursorPos(out home);
+          if (Win.IdleTime() > 1500) { line.Send(new J("m").With("x", .5).With("y", .5)); Thread.Sleep(200); POINT p; Win.GetCursorPos(out p); Is(Math.Abs(p.X - screen.I("w") / 2.0) < 4, "the phone can move the pointer"); Input.MoveTo(home.X, home.Y); }
+          else Console.WriteLine("  --   pointer check skipped, someone is using the laptop");
+          Thread.Sleep(2000);
+          List<byte[]> video; lock (view.Video) video = view.Video.ToList();
+          PictureCallback seen = (u, d, a, b, s) => sent++; var dec = Engine.SofaDecoderStart(seen, IntPtr.Zero); foreach (var v in video) Engine.SofaDecoderPush(dec, v, v.Length, 0); Engine.SofaDecoderStop(dec); GC.KeepAlive(seen);
+          Is(video.Count > 0 && sent == video.Count, "live picture: " + video.Count + " pictures, all readable, on the phone's side after " + (view.Late.Count > 0 ? (view.Late.Average() / 1000).ToString("0.0") : "?") + " ms on average");
+          Console.WriteLine("       sound received: " + view.SoundBytes / 1024 + " KB (0 is fine when nothing is playing)");
+
+          // A command that gets stuck asks instead of guessing
+          hub.Runner.FindTime = 600;
+          line.Send(new J("run").With("id", cmd.Id).With("on", "no-such-tv")); Is(line.Wait("oops").S("why").Contains("TV") && !hub.Runner.Busy, "nothing runs when the chosen TV is not there");
+          hub.Runner.Stop(); // pressing Stop while nothing runs must not spoil the next question
+          line.Send(new J("run").With("id", cmd.Id)); var ask = line.Wait("run", 4000, j => j.S("state") == "asking"); Is(ask.S("ask") == "stuck", "when stuck it asks: " + ask.S("why")); Thread.Sleep(400); Is(hub.Runner.Busy && hub.Runner.Current.State == "asking", "and it keeps waiting for the answer");
+          line.Send(new J("run").With("id", cmd.Id)); Is(line.Wait("oops").S("why").Contains("busy"), "only one command at a time");
+          line.Send(new J("answer").With("q", "wrong").With("choice", "skip")); Is(line.Wait("run", 400).Count == 0, "an answer to an old question is ignored");
+          line.Send(new J("answer").With("q", ask.S("q")).With("choice", "skip")); Is(line.Wait("run", 4000, j => j.S("state") == "done").Count > 0, "after an answer it carries on");
+          line.Send(new J("edit").With("id", cmd.Id).With("name", "Better name").With("color", "plum")); Is(line.Wait("commands").A("commands")[0].S("name") == "Better name", "renaming from the phone works");
+
+          hub.FullControl = false; line.Send(new J("m").With("a", "click")); Is(line.Wait("oops").S("why").Contains("switched off"), "free control can be switched off");
+          hub.FullControl = true;
+          Is(hub.Share.On, "the laptop knows it is being watched"); hub.StopAll(); Is(view.Wait("bye").Count > 0 && view.Gone(), "Stop on the laptop ends watching"); Thread.Sleep(300); Is(!hub.Share.On, "and filming has stopped");
+
+          // A very slow connection: pictures are left out, but what arrives is fresh
+          using (var slow = new Fake(port)) {
+            slow.ReadDelay = 50; slow.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); Thread.Sleep(3000);
+            long worst = slow.Late.Count > 0 ? slow.Late.Skip(3).DefaultIfEmpty().Max() / 1000 : 0; Is(slow.Video.Count > 3 && worst < 900, "a phone too slow for the stream still sees fresh pictures: " + slow.Video.Count + " pictures, never more than " + worst + " ms old");
+          }
+          // Many real phones keep the newest pictures back until more arrive. The picture must never freeze because of that.
+          foreach (int hold in new[] { 0, 1, 3, 6, 60 }) Freeze(hub, port, id, token, hold);
+          hub.Forget(hub.Store.Devices[0]); Is(line.Wait("removed").Count > 0 && line.Gone(), "a removed phone is disconnected at once");
+        }
+        using (var f = new Fake(port)) { f.Send(new J("hello").With("id", id).With("token", token)); Is(f.Wait("no").S("why") == "unknown", "and cannot come back"); }
+      } finally { hub.Dispose(); Thread.Sleep(200); try { Directory.Delete(folder, true); } catch (Exception) { } }
+      Console.WriteLine(failed == 0 ? "ALL GOOD" : failed + " failed");
+      return failed;
+    }
+  }
+}

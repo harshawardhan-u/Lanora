@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="can_tap">true</bool>
+    <string name="hands_name">Sofa: let my laptop tap</string>
+    <string name="hands_about">Lets a laptop you added yourself tap, scroll and type on this phone, and only while you are showing it this phone\'s screen. Sofa does not read or save what is on your screen, and nothing leaves your home network.</string>
+</resources>
