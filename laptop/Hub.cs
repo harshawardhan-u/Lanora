@@ -1,6 +1,7 @@
 // Brings everything together: commands, recording, playing, and who is connected.
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
@@ -153,7 +154,7 @@ namespace Lanora {
         case "answer": Runner.Answer(m.S("q"), m); break;
         case "sound": Share.Listen(c, m.B("on")); break;
         case "ping": c.Send(new J("pong")); break; // so the phone notices at once when the line is dead
-        case "again": c.StartOver(true); Share.Refresh(); break;
+        case "again": if (m.S("why").Length > 0) Note(c.Device.Name + " could not show the picture: " + m.S("why")); c.StartOver(true); Share.Refresh(); break;
         case "seen": c.Shown(m.L("p")); if (c.NeedsKey) Share.Refresh(); break;
         case "show": { // put the live screen on a TV, or take it off again
           if (!Send(m.S("on"), new J("show").With("off", m.B("off")))) c.Send(new J("oops").With("why", "That TV is not connected. Open Lanora on it first."));
@@ -220,6 +221,9 @@ namespace Lanora {
         case "wheel": { int dy = Math.Max(-2400, Math.Min(2400, m.I("dy"))), dx = Math.Max(-2400, Math.Min(2400, m.I("dx"))); if (dy != 0) Input.Wheel(dy); if (dx != 0) Input.WheelSideways(dx); break; }
       }
     }
+    // What went wrong on a phone, for whoever has to find out why. A phone may not fill the disk with it.
+    int notes;
+    void Note(string what) { if (Interlocked.Increment(ref notes) > 20) return; try { File.AppendAllText(Path.Combine(Store.Folder, "problems.log"), DateTime.Now + "\r\n" + Util.Clip(new string(what.Where(x => !char.IsControl(x)).ToArray()), 300) + "\r\n\r\n"); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
     static string Clip(string s, int max) { return s.Length > max ? s.Substring(0, max) : s; }
 
     public string Play(string id, string on, Conn from) {

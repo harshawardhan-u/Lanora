@@ -283,7 +283,9 @@ class Capture {
     thread_ = std::thread([this] { run(); });
     return true;
   }
-  void keyframe() { encoder_.keyframe(); again_ = 2; }
+  // Many phones hold the first few pictures back until more arrive. On a quiet screen nothing more would come, and the phone would wait for ever.
+  static const int REPEATS = 10, GAP = 30000; // so a picture is repeated this often, this many microseconds apart
+  void keyframe() { encoder_.keyframe(); again_ = REPEATS; }
   void bitrate(int value) { encoder_.bitrate(value); }
   void feed(const uint8_t* bgra) { std::lock_guard<std::mutex> g(fedLock_); fed_.assign(bgra, bgra + (size_t)sw_ * sh_ * 4); }
   ~Capture() { stop_ = true; if (thread_.joinable()) thread_.join(); encoder_.stop(); }
@@ -355,9 +357,9 @@ class Capture {
     bool hidden = false; int64_t gap = 1000000 / fps_, sent = 0, well = nowUs(); bool fresh = false; int failed = 0;
     while (!stop_) {
       if (stage_) {
-        if (staged()) { fresh = true; again_ = 6; }
+        if (staged()) { fresh = true; again_ = REPEATS; }
         int64_t t = nowUs();
-        if (last_ && encoder_.ready() && t - sent >= gap - 1500) { if (fresh) { push(); fresh = false; sent = t; } else if (again_ > 0 && t - sent > 45000) { again_--; push(); sent = t; } }
+        if (last_ && encoder_.ready() && t - sent >= gap - 1500) { if (fresh) { push(); fresh = false; sent = t; } else if (again_ > 0 && t - sent > GAP) { again_--; push(); sent = t; } }
         Sleep(2);
         continue;
       }
@@ -367,24 +369,24 @@ class Capture {
         Sleep(200);
         continue;
       }
-      if (hidden) { hidden = false; encoder_.keyframe(); again_ = 2; }
+      if (hidden) { hidden = false; encoder_.keyframe(); again_ = REPEATS; }
       DXGI_OUTDUPL_FRAME_INFO info; ComPtr<IDXGIResource> resource;
       HRESULT hr = dup_->AcquireNextFrame(fresh || again_ > 0 ? 8 : 50, &info, &resource);
       if (hr == DXGI_ERROR_ACCESS_LOST || hr == DXGI_ERROR_INVALID_CALL) { dup_.Reset(); continue; }
       if (SUCCEEDED(hr)) {
         ComPtr<ID3D11Texture2D> frame;
-        if (info.LastPresentTime.QuadPart && SUCCEEDED(resource.As(&frame)) && keep(frame.Get())) { fresh = true; again_ = 6; }
+        if (info.LastPresentTime.QuadPart && SUCCEEDED(resource.As(&frame)) && keep(frame.Get())) { fresh = true; again_ = REPEATS; }
         dup_->ReleaseFrame();
         if (resized_) { cb_(user_, nullptr, -1, nowUs(), 0); break; }
       }
       int64_t now = nowUs();
       // A picture is waiting, but the encoder has not taken one for over a second: it is stuck.
       if (!last_ || !(fresh || again_ > 0) || encoder_.ready() && failed < 20) well = now;
-      else if (now - well > 1200000) { well = now; failed = 0; if (!encoder_.restart()) { cb_(user_, nullptr, -1, nowUs(), 0); break; } again_ = 6; }
+      else if (now - well > 1200000) { well = now; failed = 0; if (!encoder_.restart()) { cb_(user_, nullptr, -1, nowUs(), 0); break; } again_ = REPEATS; }
       if (!last_ || now - sent < gap - 1500 || !encoder_.ready()) { if (FAILED(hr) == false) Sleep(1); continue; }
       if (fresh) { if (push()) { fresh = false; failed = 0; } else failed++; sent = now; }
-      // A few repeats after the picture stops moving make small text sharp. Then nothing is sent at all.
-      else if (again_ > 0 && now - sent > 45000) { again_--; push(); sent = now; }
+      // Repeats after the picture stops moving make small text sharp. Then nothing is sent at all.
+      else if (again_ > 0 && now - sent > GAP) { again_--; push(); sent = now; }
     }
     CoUninitialize();
   }
@@ -394,7 +396,7 @@ class Capture {
   ComPtr<ID3D11VideoDevice> vdev_; ComPtr<ID3D11VideoContext> vctx_; ComPtr<ID3D11VideoProcessorEnumerator> enumerator_; ComPtr<ID3D11VideoProcessor> processor_;
   ComPtr<ID3D11Texture2D> last_; ComPtr<ID3D11VideoProcessorInputView> lastView_;
   bool stage_ = false, resized_ = false; std::mutex fedLock_; std::vector<uint8_t> fed_;
-  Encoder encoder_; std::thread thread_; std::atomic<bool> stop_{false}; std::atomic<int> again_{2};
+  Encoder encoder_; std::thread thread_; std::atomic<bool> stop_{false}; std::atomic<int> again_{REPEATS};
   int sw_ = 0, sh_ = 0, w_ = 0, h_ = 0, fps_ = 60; unsigned next_ = 0; VideoCallback cb_ = nullptr; void* user_ = nullptr;
 };
 

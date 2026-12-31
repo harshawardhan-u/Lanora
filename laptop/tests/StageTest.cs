@@ -72,9 +72,10 @@ namespace Lanora {
       hub.Picture += (d, v, k, t) => { if (dec == IntPtr.Zero) dec = Engine.LanoraDecoderStart(paint, IntPtr.Zero); Engine.LanoraDecoderPush(dec, v, v.Length, t); };
       hub.FromPhone += (d, m) => Log("phone says " + m.S("t") + " " + m.S("say") + (m.ContainsKey("on") ? " " + m["on"] : ""));
       hub.Start(); Log("ready");
-      int done = 0; var end = Util.Now() + seconds * 1000L; int tick = 0; long nextDraw = 0;
+      int done = 0; var end = Util.Now() + seconds * 1000L; int tick = 0; long nextDraw = 0; bool quiet = false, on = false; // quiet: nothing on the desktop moves, so it is only filmed once
       while (Util.Now() < end) {
-        if (!real && hub.Share.On && Util.Now() >= nextDraw) { nextDraw = Util.Now() + 100; hub.Share.Feed(Draw(tick++ / 10)); }
+        bool now = hub.Share.On; if (now != on) { on = now; Log(on ? "somebody watches" : "nobody watches"); if (on && quiet) hub.Share.Feed(Draw(0)); }
+        if (!real && !quiet && hub.Share.On && Util.Now() >= nextDraw) { nextDraw = Util.Now() + 100; hub.Share.Feed(Draw(tick++ / 10)); }
         string[] lines; try { lines = File.ReadAllLines(orders); } catch (IOException) { Thread.Sleep(5); continue; }
         for (; done < lines.Length; done++) {
           var o = lines[done].Split(' '); Log("order " + lines[done]);
@@ -82,6 +83,8 @@ namespace Lanora {
           if (o[0] == "add") hub.OpenPairing();
           if (o[0] == "tv") Tv(hub);
           if (o[0] == "stop") hub.StopAll();
+          if (o[0] == "yes") hub.SayMatch();
+          if (o[0] == "quiet") quiet = true;
           var phone = hub.Store.Devices.FirstOrDefault(x => hub.Online(x.Id)) ?? hub.Store.Devices.FirstOrDefault();
           if (o[0] == "play") Log("play " + hub.Play(hub.Store.Commands[int.Parse(o[1])].Id, phone.Id, null)); // as if another phone sent it to this TV
           if (o[0] == "send" && phone != null) Log("sent " + hub.Send(phone.Id, J.Parse(lines[done].Substring(5))));

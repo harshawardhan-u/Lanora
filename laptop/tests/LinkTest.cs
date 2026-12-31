@@ -15,12 +15,12 @@ using System.Threading;
 namespace Lanora {
   sealed class Fake : IDisposable {
     readonly TcpClient tcp = new TcpClient(); readonly SslStream ssl; public byte[] Fp;
-    public readonly BlockingCollection<J> Inbox = new BlockingCollection<J>(); public readonly List<byte[]> Video = new List<byte[]>(); public int Keys, SoundBytes; public volatile bool Closed; public int ReadDelay, Hold; readonly Queue<long> held = new Queue<long>(); public readonly List<long> Late = new List<long>();
+    public readonly BlockingCollection<J> Inbox = new BlockingCollection<J>(); public readonly List<byte[]> Video = new List<byte[]>(); public int Keys, SoundBytes, LastKey; public volatile bool Closed; public int ReadDelay, Hold; readonly Queue<long> held = new Queue<long>(); public readonly List<long> Late = new List<long>();
     public Fake(int port) {
       tcp.Connect(IPAddress.Loopback, port); tcp.NoDelay = true;
       ssl = new SslStream(tcp.GetStream(), false, (o, cert, chain, e) => { Fp = Identity.Fingerprint(cert); return true; });
       ssl.AuthenticateAsClient("Lanora", null, SslProtocols.Tls12, false);
-      new Thread(() => { try { var h = new byte[5]; while (Fill(h)) { var d = new byte[h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3]]; if (!Fill(d)) break; if (h[4] == 1) Inbox.Add(J.Parse(Encoding.UTF8.GetString(d))); else if (h[4] == 2) { long t = 0; for (int i = 0; i < 8; i++) t = t << 8 | d[1 + i]; lock (Video) { Video.Add(d.Skip(9).ToArray()); Keys += d[0]; Late.Add(System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000000) - t); } if (ReadDelay > 0) Thread.Sleep(ReadDelay); held.Enqueue(t); while (held.Count > Hold) Send(new J("seen").With("p", held.Dequeue())); } else SoundBytes += d.Length; } } catch (Exception) { } Closed = true; }) { IsBackground = true }.Start();
+      new Thread(() => { try { var h = new byte[5]; while (Fill(h)) { var d = new byte[h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3]]; if (!Fill(d)) break; if (h[4] == 1) Inbox.Add(J.Parse(Encoding.UTF8.GetString(d))); else if (h[4] == 2) { long t = 0; for (int i = 0; i < 8; i++) t = t << 8 | d[1 + i]; lock (Video) { Video.Add(d.Skip(9).ToArray()); if (d[0] != 0) { Keys++; LastKey = Video.Count; } Late.Add(System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000000) - t); } if (ReadDelay > 0) Thread.Sleep(ReadDelay); held.Enqueue(t); while (held.Count > Hold) Send(new J("seen").With("p", held.Dequeue())); } else SoundBytes += d.Length; } } catch (Exception) { } Closed = true; }) { IsBackground = true }.Start();
     }
     bool Fill(byte[] b) { int at = 0; while (at < b.Length) { int n = ssl.Read(b, at, b.Length - at); if (n <= 0) return false; at += n; } return true; }
     public void Raw(byte[] b) { try { ssl.Write(b, 0, b.Length); } catch (Exception) { } }
@@ -33,6 +33,20 @@ namespace Lanora {
   static class LinkTest {
     static int failed;
     static void Is(bool ok, string what) { Console.WriteLine((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
+
+    // Nothing moves on the laptop while a phone opens the picture. The phone's player is ready a moment after the first pictures came, so it asks for a new one.
+    static void Quiet(Hub hub, int port, string id, string token, int hold) {
+      Share.Stage = new Stage();
+      try {
+        using (var f = new Fake(port)) {
+          f.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); f.Wait("screen"); var pic = new byte[hub.Share.Info.ScreenWidth * hub.Share.Info.ScreenHeight * 4]; for (int i = 0; i < pic.Length; i++) pic[i] = (byte)(i / 640);
+          hub.Share.Feed(pic); Thread.Sleep(900); int keys; lock (f.Video) keys = f.Keys;
+          f.Hold = hold; f.Send(new J("again")); var from = Util.Now(); bool shown = false; int got = 0;
+          while (!shown && Util.Now() - from < 3000) { Thread.Sleep(10); lock (f.Video) { got = f.Keys > keys ? f.Video.Count - f.LastKey + 1 : 0; shown = got > hold; } }
+          Is(shown, "on a quiet screen, a phone that keeps " + hold + " pictures back sees the first one" + (shown ? " after " + (Util.Now() - from) + " ms" : ": NO, only " + got + " came"));
+        }
+      } finally { Thread.Sleep(300); Share.Stage = null; }
+    }
 
     // Shows made-up pictures: calm, then a lot of movement, then calm again, a few times. What the phone gets last must be what was shown last.
     static void Freeze(Hub hub, int port, string id, string token, int hold) {
@@ -170,6 +184,9 @@ namespace Lanora {
           }
           // Many real phones keep the newest pictures back until more arrive. The picture must never freeze because of that.
           foreach (int hold in new[] { 0, 1, 3, 6, 60 }) Freeze(hub, port, id, token, hold);
+          foreach (int hold in new[] { 0, 1, 2, 4, 8 }) Quiet(hub, port, id, token, hold);
+          line.Send(new J("again").With("why", "chip\r\nof this phone " + new string('x', 900))); for (int k = 0; k < 60; k++) line.Send(new J("again").With("why", "again")); Thread.Sleep(500); var notes = File.Exists(Path.Combine(folder, "problems.log")) ? File.ReadAllText(Path.Combine(folder, "problems.log")) : "";
+          Is(notes.Contains("Test phone could not show the picture: chipof this phone xxx") && notes.Length < 2500, "the laptop writes down why a phone shows nothing, and never too much: " + notes.Length + " letters");
           line.Send(new J("hands").With("on", true)); Thread.Sleep(100);
           using (var other = new Fake(port)) {
             other.Send(hello); other.Wait("welcome"); Is(line.Gone(), "when a phone comes back on a new line, the old one is closed"); other.Send(new J("hands").With("on", true)); Thread.Sleep(150); Is(hub.Holding.Count == 1, "and it carries on");

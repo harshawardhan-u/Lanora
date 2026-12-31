@@ -140,7 +140,8 @@ class Camera {
         val paper = Color(0xFFF0F2F7); val gray = Color(0xFF99A1B3)
         @Composable fun cover(icon: String, tint: Color, title: String, text: String?, more: @Composable () -> Unit = {}) = Column(Modifier.fillMaxSize().background(Color(0xF20C0E13)).padding(20.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) { Ico(icon, 34.dp, tint, 1.6f, Modifier.padding(bottom = 4.dp)); Txt(title, 18, paper, true, align = TextAlign.Center); if (text != null) Txt(text, 14, gray, align = TextAlign.Center); more() }
         val wait by animateFloatAsState(if (s.ready) 0f else 1f, tween(260), label = "wait")
-        if (wait > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = wait }) { cover(cmd?.icon ?: "monitor", cmd?.let { colourOf(it.color) } ?: accent, cmd?.name ?: Lanora.laptop?.name ?: "", "Opening the picture…") }
+        var long by remember(s) { mutableStateOf(false) }; LaunchedEffect(s, s.ready) { long = false; if (!s.ready) { delay(8000); long = true } }
+        if (wait > 0f) Box(Modifier.fillMaxSize().graphicsLayer { alpha = wait }) { cover(cmd?.icon ?: "monitor", cmd?.let { colourOf(it.color) } ?: accent, cmd?.name ?: Lanora.laptop?.name ?: "", if (long) "This takes longer than usual" else "Opening the picture…") { if (long && !Lanora.tv) Pill("Try again", null, again, Modifier.padding(top = 8.dp), paper, tall = 42.dp) } }
         if (s.hidden) cover("lock", paper, "The laptop is locked", "Or Windows is asking its owner something. The picture comes back by itself.")
         s.ended?.let { cover("monitor", gray, it, null) { if (!Lanora.tv) Pill("Show it again", null, again, Modifier.padding(top = 8.dp), paper, tall = 42.dp) } }
     }

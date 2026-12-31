@@ -31,7 +31,7 @@ class Watching {
 
     @Volatile private var videoW = 0; @Volatile private var videoH = 0 // the size of the pictures that arrive now; the laptop may change it
     @Volatile private var line: Line? = null; @Volatile private var surface: Surface? = null; @Volatile private var player: Player? = null; private var speaker: Speaker? = null; @Volatile private var stop = false
-    private val gate = Object()
+    private val gate = Object(); @Volatile private var failures = 0 // how often the video chip of this phone gave up
 
     fun begin() = thread(name = "lanora-watch", isDaemon = true) {
         var tries = 0
@@ -72,7 +72,7 @@ class Watching {
         var time = 0L; for (i in 1..8) time = (time shl 8) or (d[i].toLong() and 255)
         val p = player ?: synchronized(gate) {
             val s = surface; if (s == null || !s.isValid || videoW == 0) return@synchronized null
-            Player(s, videoW, videoH, { t -> count++; c.send("seen", "p" to t); if (!ready) Lanora.main.post { ready = true } }, { closePlayer(); c.send("again") }).also { player = it }
+            Player(s, videoW, videoH, failures % 3, { t -> count++; c.send("seen", "p" to t); if (!ready) Lanora.main.post { ready = true } }, { why -> failures++; closePlayer(); c.send("again", "why" to why) }).also { player = it }
         }
         if (p == null) { c.send("seen", "p" to time); return } // keeps the laptop from thinking this phone is slow
         p.push(d, 9, time, d[0].toInt() != 0)
