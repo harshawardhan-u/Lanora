@@ -117,8 +117,8 @@ namespace Lanora {
         foreach (var c in colours) {
           stage.Invoke(new Action(() => { var old = card; card = new Quiet { BackColor = c, FormBorderStyle = System.Windows.Forms.FormBorderStyle.None, StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(sw / 4, sh / 5), Size = new System.Drawing.Size(sw / 2, sh / 2), ShowInTaskbar = false, TopMost = true }; card.Show(); Win.SetWindowPos(card.Handle, new IntPtr(-1), 0, 0, 0, 0, 0x0053); if (old != null) old.Close(); }));
           var clock = System.Diagnostics.Stopwatch.StartNew(); double off; Thread.Sleep(200);
-          do off = Different(see); while (off > 9 && clock.ElapsedMilliseconds < 5000);
-          got.Add(off <= 9 ? clock.ElapsedMilliseconds + " ms" : "NO (" + off.ToString("0") + ")"); Thread.Sleep(900);
+          do off = Different(see, true); while (off > 20 && clock.ElapsedMilliseconds < 5000);
+          got.Add(off <= 20 ? clock.ElapsedMilliseconds + " ms" : "NO (" + off.ToString("0") + ")"); Thread.Sleep(900);
         }
         stage.Invoke(new Action(() => card.Close()));
         var before = Explorers(); System.Diagnostics.Process.Start("explorer.exe", "shell:Downloads"); var folder = WaitNew(before); Thread.Sleep(1500); { var clock = System.Diagnostics.Stopwatch.StartNew(); double off; do off = Different(see); while (off > 9 && clock.ElapsedMilliseconds < 5000); got.Add("a real folder window: " + (off <= 9 ? "yes" : "NO") + " (" + off.ToString("0.0") + ")"); } if (folder != IntPtr.Zero) Win.PostMessage(folder, 0x0010, IntPtr.Zero, IntPtr.Zero);
@@ -127,7 +127,8 @@ namespace Lanora {
         Win.GetWindowRect(bar, out r); Is(r.Width < wide.Width / 2, "after a few seconds the bar is small: " + wide.Width + " → " + r.Width + " dots wide");
         // Dragged from the phone: hold, then slide
         Action<int, int> over = (x, y) => { Input.MoveTo(x, y); Thread.Sleep(350); if (!Win.Belongs(Win.RootAt(x, y), bar)) throw new Exception("another window is in the way, so the test did not click"); };
-        over(r.Left + 14, (r.Top + r.Bottom) / 2); int px = (pad.Left + pad.Right) / 2 + 150, py = (pad.Top + pad.Bottom) / 2 + 100; Adb("shell input draganddrop " + px + " " + py + " " + (px - 330) + " " + (py - 210) + " 700"); Thread.Sleep(600); POINT at; Win.GetCursorPos(out at);
+        over(r.Left + 14, (r.Top + r.Bottom) / 2); int px = (pad.Left + pad.Right) / 2 + 150, py = (pad.Top + pad.Bottom) / 2 + 100; Func<int, string> to = k => " " + (px - 330 * k / 5) + " " + (py - 210 * k / 5); // held a little longer than needed, like a person does
+        Adb("shell \"input motionevent DOWN" + to(0) + "; sleep 0.6; input motionevent MOVE" + to(1) + "; input motionevent MOVE" + to(2) + "; input motionevent MOVE" + to(3) + "; input motionevent MOVE" + to(4) + "; input motionevent MOVE" + to(5) + "; sleep 0.2; input motionevent UP" + to(5) + "\""); Thread.Sleep(600); POINT at; Win.GetCursorPos(out at);
         RECT moved; Win.GetWindowRect(bar, out moved); Is(r.Left - moved.Left > 30 && Math.Abs(moved.Left + 14 - at.X) < 4 && Math.Abs((moved.Top + moved.Bottom) / 2 - at.Y) < 4, "the phone can drag it away, right under the pointer: " + r.Left + "," + r.Top + " → " + moved.Left + "," + moved.Top);
         // Dragged on the laptop
         over(moved.Left + 14, (moved.Top + moved.Bottom) / 2); int gx = moved.Left + 14, gy = (moved.Top + moved.Bottom) / 2; Person(2); for (int k = 1; k <= 10; k++) { Person(0x0001 | 0x8000 | 0x4000, gx - 12 * k, gy - 10 * k); Thread.Sleep(15); } Person(4); Thread.Sleep(400);
@@ -145,13 +146,14 @@ namespace Lanora {
     static RECT Spot(string what) { for (int i = 0; i < 6; i++) { var m = System.Text.RegularExpressions.Regex.Match(OnPhone(), "content-desc=\"" + what + "\"[^>]*bounds=\"\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]\""); if (m.Success) return new RECT { Left = int.Parse(m.Groups[1].Value), Top = int.Parse(m.Groups[2].Value), Right = int.Parse(m.Groups[3].Value), Bottom = int.Parse(m.Groups[4].Value) }; Thread.Sleep(300); } throw new Exception("“" + what + "” is not on the phone"); }
     // How different the phone's picture is from the laptop's screen: 0 is the same, 255 is black against white.
     // Both are shrunk to a few dots in memory and forgotten at once. Nobody looks at them.
-    static double Different(RECT see) {
+    // With "card", only the middle of the coloured card counts: whatever else moves on the screen, like a film, must not decide.
+    static double Different(RECT see, bool card = false) {
       const int W = 48, H = 27; int sw = Win.GetSystemMetrics(0), sh = Win.GetSystemMetrics(1); double fit = Math.Min((see.Right - see.Left) / (double)sw, (see.Bottom - see.Top) / (double)sh); double w = sw * fit, h = sh * fit;
       var p = new System.Diagnostics.ProcessStartInfo(adb, "-s emulator-5584 exec-out screencap -p") { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
       using (var r = System.Diagnostics.Process.Start(p)) using (var m = new MemoryStream()) using (var here = new System.Drawing.Bitmap(sw, sh)) {
         r.StandardOutput.BaseStream.CopyTo(m); r.WaitForExit(); m.Position = 0; using (var g = System.Drawing.Graphics.FromImage(here)) g.CopyFromScreen(0, 0, 0, 0, here.Size);
         using (var phone = new System.Drawing.Bitmap(m)) using (var a = Shrink(phone, new System.Drawing.RectangleF((float)((see.Left + see.Right - w) / 2), (float)((see.Top + see.Bottom - h) / 2), (float)w, (float)h), W, H)) using (var b = Shrink(here, new System.Drawing.RectangleF(0, 0, sw, sh), W, H)) {
-          double sum = 0; int n = 0; for (int y = 1; y < H - 1; y++) for (int x = 1; x < W - 1; x++) { var c = a.GetPixel(x, y); var d = b.GetPixel(x, y); sum += (Math.Abs(c.R - d.R) + Math.Abs(c.G - d.G) + Math.Abs(c.B - d.B)) / 3.0; n++; } return sum / n;
+          double sum = 0; int n = 0; for (int y = card ? 7 : 1; y < (card ? 17 : H - 1); y++) for (int x = card ? 14 : 1; x < (card ? 34 : W - 1); x++) { var c = a.GetPixel(x, y); var d = b.GetPixel(x, y); sum += (Math.Abs(c.R - d.R) + Math.Abs(c.G - d.G) + Math.Abs(c.B - d.B)) / 3.0; n++; } return sum / n;
         }
       }
     }

@@ -31,6 +31,7 @@ Phone and laptop must be on the same Wi-Fi, and the laptop must be on and unlock
 | Commands | Recorded once on the laptop, run from the phone with a live picture |
 | Control laptop | Mouse pad, keyboard, special keys, media keys and the live screen. Can be switched off in the laptop's settings |
 | Your own layout | Every panel of the control screen can be moved, resized, hidden or made see-through. Upright and sideways are remembered separately |
+| Smoother picture | Keeps the phone's Wi-Fi awake while the control screen is open. Rests by itself at 20 % battery or in battery saver, and can be switched off in the phone app's settings |
 | Several laptops | One app for all of them. Press the laptop's name at the top, then **Add another laptop** |
 | TV | Android TV and Google TV: install the same app, then choose the TV on the phone. The phone becomes the mouse pad |
 | Cast to any TV | Press **This phone** next to Commands, then **Cast this phone to a TV**. It opens Android's own list of TVs |

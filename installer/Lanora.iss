@@ -2,7 +2,7 @@
 #ifndef Version
   #define Version "0.0"
 #endif
-#define Site "https://github.com/harshawardhan-u/remote-laptop-control-lan"
+#define Site "https://github.com/harshawardhan-u/Lanora"
 [Setup]
 AppId={{6B0B4B53-6C5B-4B4B-9B4E-3B8E7A5D1C70}
 AppName=Lanora

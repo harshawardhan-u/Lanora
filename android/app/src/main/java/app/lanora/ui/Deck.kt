@@ -86,6 +86,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import app.lanora.Cmd
 import app.lanora.Run
 import app.lanora.Lanora
+import app.lanora.link.Radio
 import app.lanora.link.Watching
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -225,7 +226,7 @@ class Camera {
 /** On a TV: just the picture, as large as it gets, and what is happening. */
 @Composable fun TvPicture() {
     val view = LocalView.current; val s = watching(true, 0); val cam = remember { Camera() }; val run = Lanora.run; Moving(s, cam); BackHandler { Lanora.leaveLive() }
-    DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
+    DisposableEffect(Unit) { view.keepScreenOn = true; Radio.awake(true); onDispose { view.keepScreenOn = false; Radio.awake(false) } }
     Box(Modifier.fillMaxSize()) {
         Picture(s, cam, {}, {})
         if (s.ended != null) Main("Back", "back", { Lanora.leaveLive() }, Modifier.align(Alignment.BottomCenter).padding(48.dp).ready())
@@ -251,7 +252,7 @@ class Camera {
     var hint by remember { mutableStateOf(Lanora.memory.known < 3) }; var turn by remember { mutableIntStateOf(0) }; var stream by remember { mutableStateOf<Cmd?>(null) }; var told by remember { mutableStateOf(false) }; var calm by remember { mutableStateOf(false) }; var stir by remember { mutableIntStateOf(0) }
     val seen = panels.any { it.kind == "screen" }; val s = watching(seen && ready, turn); val cam = remember { Camera() }; Moving(s, cam)
     val open = remember { Animatable(0f) }; val from = remember { Origin.rect }
-    DisposableEffect(Unit) { view.keepScreenOn = true; if (Lanora.memory.known < 9) Lanora.memory.known++; onDispose { view.keepScreenOn = false; Board.held.clear() } }
+    DisposableEffect(Unit) { view.keepScreenOn = true; Radio.awake(true); if (Lanora.memory.known < 9) Lanora.memory.known++; onDispose { view.keepScreenOn = false; Radio.awake(false); Board.held.clear() } }
     LaunchedEffect(Unit) { open.animateTo(1f, spring(.9f, 330f)) }
     LaunchedEffect(run?.id, run?.state) { if (run?.state == "running") { s.byHand = false; typing = false } }
     val whole = !arranging && panels.any { it.kind == "screen" && it.w > .97f && it.h > .97f } // the picture fills the phone: buttons turn faint after a while, but always work

@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.lanora.link.Radio
 import app.lanora.Cmd
 import app.lanora.Lanora
 import app.lanora.link.Finder
@@ -190,6 +191,13 @@ object Origin { var rect: Rect? = null; var cmd: Cmd? = null }
     Txt("Settings", 21, wide = true)
     Row(verticalAlignment = Alignment.CenterVertically) { Txt("Look", 16, bold = true, modifier = Modifier.weight(1f)); Row(Modifier.glass(14.dp, room.field).padding(4.dp), Arrangement.spacedBy(4.dp)) { listOf(Triple("evening", "moon", "Dark"), Triple("day", "sun", "Light")).forEach { (k, i, t) -> val on = (Lanora.look == "day") == (k == "day"); Pill(t, i, { Lanora.look = k; Lanora.memory.look = k }, Modifier.ready(k == "evening"), if (on) room.ink.copy(alpha = .14f) else Color.Transparent, if (on) room.ink else room.soft, tall = 38.dp) } } }
     Row(verticalAlignment = Alignment.CenterVertically) { Txt("Colour", 16, bold = true, modifier = Modifier.weight(1f)); Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Lights.keys.forEach { k -> Swatch(lightOf(k), Lanora.light == k, "Colour $k", Modifier.size(38.dp)) { Lanora.light = k; Lanora.memory.light = k } } } }
+    if (!Lanora.tv) {
+        var smooth by remember { mutableStateOf(Lanora.memory.smooth) }; fun turn(on: Boolean) { smooth = on; Radio.smooth(on) }
+        Row(Modifier.clickable(remember { MutableInteractionSource() }, null) { turn(!smooth) }, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 16.dp)) { Txt("Smoother picture", 16, bold = true); Txt(if (!smooth) "Off. Saves a little battery." else if (Radio.low) "Resting now to save battery." else "Uses a little more battery. Rests by itself when the battery is low.", 14, room.soft) }
+            Toggle(smooth, "Smoother picture", ::turn)
+        }
+    }
     if (!Lanora.tv && Lanora.online) Choice("arrange", "Arrange the control screen", "Move and resize the picture, mouse pad and keys.") { close(); Lanora.arrange = true; Origin.rect = null; Origin.cmd = null; Lanora.wholeLaptop() }
     if (!Lanora.tv && Mirror.canTap) Choice("hand", "Let the laptop use this phone", if (Mirror.fingers != null) "Tapping from the laptop is on. Press to change it." else "The laptop can always ask to see this phone. To let it tap too, switch on “Lanora” in Accessibility.") { runCatching { Lanora.app.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     Hint("shield", "Everything goes straight between this $me and “${Lanora.laptop?.name}” over your Wi-Fi, encrypted. No account, no cloud. This $me only talks to the laptop you paired with.", Good)

@@ -11,8 +11,8 @@ android {
         applicationId = "app.lanora"
         minSdk = 26
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.7.2"
+        versionCode = 11
+        versionName = "0.7.4"
     }
     // Keep android/key safe: phones only accept updates signed with the same key. README.md says how to make one.
     val secret = Properties().apply { rootProject.file("key/lanora.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } ?: logger.warn("No android/key/lanora.properties: the app cannot be signed. See README.md.") }

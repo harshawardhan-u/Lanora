@@ -1,4 +1,5 @@
 #include "engine.h"
+#include <algorithm>
 #include <atomic>
 #include <codecapi.h>
 #include <condition_variable>
@@ -23,8 +24,8 @@ static int64_t nowUs() {
   return t.QuadPart / f.QuadPart * 1000000 + t.QuadPart % f.QuadPart * 1000000 / f.QuadPart;
 }
 
-static void setCodec(ICodecAPI* api, const GUID& key, ULONG value) {
-  VARIANT v; VariantInit(&v); v.vt = VT_UI4; v.ulVal = value; api->SetValue(&key, &v);
+static bool setCodec(ICodecAPI* api, const GUID& key, ULONG value) {
+  VARIANT v; VariantInit(&v); v.vt = VT_UI4; v.ulVal = value; return api->SetValue(&key, &v) == S_OK;
 }
 static void setCodecFlag(ICodecAPI* api, const GUID& key, bool value) {
   VARIANT v; VariantInit(&v); v.vt = VT_BOOL; v.boolVal = value ? VARIANT_TRUE : VARIANT_FALSE; api->SetValue(&key, &v);
@@ -43,7 +44,7 @@ class Encoder {
   // True when a new picture can go in right now. Otherwise the picture is skipped, so delay never builds up.
   bool ready() { return !hardware_ || credits_ > 0; }
   void keyframe() { wantKey_ = true; }
-  void bitrate(int value) { if (api_ && value != bitrate_) { bitrate_ = value; setCodec(api_.Get(), CODECAPI_AVEncCommonMeanBitRate, value); } }
+  void bitrate(int value) { if (api_ && value != bitrate_) { bitrate_ = value; rate(); } }
 
   bool encode(ID3D11Texture2D* nv12, int64_t timeUs) {
     ComPtr<IMFSample> sample;
@@ -84,6 +85,14 @@ class Encoder {
   }
 
  private:
+  // How much may be sent. No picture may take more than an eighth of a second of it. Otherwise opening another window makes one huge picture that arrives late,
+  // and everything after it waits. Now that picture is a little softer, on time, and sharp again a moment later.
+  void rate() {
+    setCodec(api_.Get(), CODECAPI_AVEncCommonMaxBitRate, bitrate_);
+    setCodec(api_.Get(), CODECAPI_AVEncCommonBufferSize, (std::max)(bitrate_ / 8 / 8, 100000));
+    setCodec(api_.Get(), CODECAPI_AVEncCommonMeanBitRate, bitrate_);
+  }
+
   bool types() {
     ComPtr<IMFMediaType> out, in;
     MFCreateMediaType(&out);
@@ -108,12 +117,13 @@ class Encoder {
     return SUCCEEDED(mft_->SetInputType(in_, in.Get(), 0));
   }
 
-  bool configure() {
+  bool configure(bool peak) {
     DWORD i = 0, o = 0;
     if (mft_->GetStreamIDs(1, &i, 1, &o) == S_OK) { in_ = i; out_ = o; }
     if (SUCCEEDED(mft_.As(&api_))) {
-      setCodec(api_.Get(), CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_CBR);
-      setCodec(api_.Get(), CODECAPI_AVEncCommonMeanBitRate, bitrate_);
+      // Each brand listens to a later wish for less in one way only. Intel's chips: with a peak, not with a constant rate. NVIDIA's: just the other way round.
+      if (!peak || !setCodec(api_.Get(), CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_PeakConstrainedVBR)) setCodec(api_.Get(), CODECAPI_AVEncCommonRateControlMode, eAVEncCommonRateControlMode_CBR);
+      rate();
       setCodec(api_.Get(), CODECAPI_AVEncMPVGOPSize, fps_ * 20); // a full picture is sent when a viewer asks for one
       setCodec(api_.Get(), CODECAPI_AVEncMPVDefaultBPictureCount, 0);
       setCodecFlag(api_.Get(), CODECAPI_AVLowLatencyMode, true);
@@ -140,7 +150,7 @@ class Encoder {
     bool ok = false;
     for (UINT32 i = 0; i < count; i++) {
       if (!ok) {
-        ok = tryHardware(list[i]);
+        ok = tryHardware(list[i], desc.VendorId == 0x8086);
         if (ok && name) list[i]->GetString(MFT_FRIENDLY_NAME_Attribute, name, capacity, nullptr);
         if (!ok) { api_.Reset(); mft_.Reset(); manager_.Reset(); }
       }
@@ -154,7 +164,7 @@ class Encoder {
   }
 
   // On laptops with two graphics chips only the one driving the screen accepts our pictures, so each is tried.
-  bool tryHardware(IMFActivate* activate) {
+  bool tryHardware(IMFActivate* activate, bool intel) {
     if (FAILED(activate->ActivateObject(IID_PPV_ARGS(&mft_)))) return false;
     ComPtr<IMFAttributes> attributes;
     if (FAILED(mft_->GetAttributes(&attributes))) return false;
@@ -163,13 +173,13 @@ class Encoder {
     UINT token = 0;
     if (FAILED(MFCreateDXGIDeviceManager(&token, &manager_)) || FAILED(manager_->ResetDevice(dev_.Get(), token))) return false;
     if (FAILED(mft_->ProcessMessage(MFT_MESSAGE_SET_D3D_MANAGER, (ULONG_PTR)manager_.Get()))) return false;
-    if (!configure() || FAILED(mft_.As(&generator_))) return false;
+    if (!(intel && configure(true) || configure(false)) || FAILED(mft_.As(&generator_))) return false;
     return SUCCEEDED(mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0)) && SUCCEEDED(mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0));
   }
 
   bool startSoftware(wchar_t* name, int capacity) {
     if (FAILED(CoCreateInstance(CLSID_CMSH264EncoderMFT, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&mft_)))) return false;
-    if (!configure()) { mft_.Reset(); return false; }
+    if (!configure(false)) { mft_.Reset(); return false; }
     if (name) wcscpy_s(name, capacity, L"Windows (software)");
     mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_BEGIN_STREAMING, 0);
     mft_->ProcessMessage(MFT_MESSAGE_NOTIFY_START_OF_STREAM, 0);

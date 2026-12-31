@@ -39,5 +39,7 @@ class Memory(private val context: Context) {
     fun deck(which: String) = p.getString("deck_$which", null)
     fun deck(which: String, value: String?) = p.edit().run { if (value == null) remove("deck_$which") else putString("deck_$which", value) }.apply()
     var screen: String get() = p.getString("screen", "me")!!; set(v) = p.edit().putString("screen", v).apply()
+    /** Keeps the Wi-Fi awake for a smoother picture. See Radio. */
+    var smooth: Boolean get() = p.getBoolean("smooth", true); set(v) = p.edit().putBoolean("smooth", v).apply()
     var sound: Boolean get() = p.getBoolean("sound", true); set(v) = p.edit().putBoolean("sound", v).apply()
 }

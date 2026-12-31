@@ -26,6 +26,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import app.lanora.link.Radio
 import app.lanora.mirror.Mirror
 import app.lanora.ui.Home
 import app.lanora.ui.Deck
@@ -73,6 +74,6 @@ class MainActivity : ComponentActivity() {
     }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); invited(intent) }
     private fun invited(i: Intent?) { val u = i?.data ?: return; if (i.action == Intent.ACTION_VIEW && u.scheme == "lanora" && i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) Lanora.invited(u); i.data = null } // once, not again when the app is opened later
-    override fun onStart() { super.onStart(); Lanora.shown(this) }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) Lanora.hidden(this) }
+    override fun onStart() { super.onStart(); Radio.front(true); Lanora.shown(this) }
+    override fun onStop() { super.onStop(); Radio.front(false); if (!isChangingConfigurations) Lanora.hidden(this) }
 }
