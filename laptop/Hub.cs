@@ -137,7 +137,8 @@ namespace Sofa {
       c.Role = role == "view" || role == "mirror" ? role : ""; c.Limit = role == "mirror" ? 8 << 20 : 256 << 10; c.Device = d;
       if (c.Role == "view") { Share.Add(c); return; }
       if (c.Role == "mirror") { FromPhone(d, m.With("t", "mirror").With("on", true)); return; }
-      lock (gate) lines.Add(c);
+      Conn[] old; lock (gate) { old = lines.Where(x => x.Device == d).ToArray(); lines.Add(c); }
+      foreach (var x in old) x.Dispose(); // the same phone on a new line: the old one is dead, even if it does not know yet
       Changed();
       Tell(Welcome());
       if (Runner.Busy) c.Send(Runner.Current.ToJson());
@@ -150,6 +151,7 @@ namespace Sofa {
         case "stop": Runner.Stop(); break;
         case "answer": Runner.Answer(m.S("q"), m); break;
         case "sound": Share.Listen(c, m.B("on")); break;
+        case "ping": c.Send(new J("pong")); break; // so the phone notices at once when the line is dead
         case "again": c.StartOver(true); Share.Refresh(); break;
         case "seen": c.Shown(m.L("p")); if (c.NeedsKey) Share.Refresh(); break;
         case "show": { // put the live screen on a TV, or take it off again
@@ -181,20 +183,33 @@ namespace Sofa {
           if (!c.Hands && (i.ScreenWidth <= 0 || !Share.Viewers.Any(v => v.Device == c.Device))) break;
           if (!FullControl && !(Runner.Current != null && Runner.Current.State == "asking")) { c.Send(new J("oops").With("why", "Free control is switched off on the laptop.")); break; }
           if (Runner.Current != null && Runner.Current.State == "running") break;
-          Hands(m, i, Share.On && i.ScreenWidth > 0);
+          Hands(c, m, i, Share.On && i.ScreenWidth > 0);
           break;
         case "phone": FromPhone(c.Device, m); break; // what the phone we are controlling says about itself
       }
     }
 
-    static void Hands(J m, CaptureInfo i, bool filming) {
-      if (m.S("t") == "text") { Input.Type(Clip(m.S("v"), 4000), 0); return; }
-      if (m.S("t") == "key") { Input.Press(m.S("v")); return; }
+    // Tells the phone why nothing happens, but not again and again.
+    long explained;
+    void Explain(Conn c, IntPtr window) {
+      if (Util.Now() - explained < 5000) return; explained = Util.Now();
+      if (!Win.Unlocked()) { c.Send(new J("note").With("why", "The laptop is locked or asks for a permission. Please answer on the laptop itself.")); return; }
+      var name = Util.Clip(Win.Text(window), 40); c.Send(new J("note").With("why", (name.Length > 0 ? "“" + name + "”" : "This window") + " runs as administrator. Windows lets nobody click or type in it from a phone."));
+    }
+
+    void Hands(Conn c, J m, CaptureInfo i, bool filming) {
+      // A window that runs as administrator, such as Task Manager, holds the mouse while it is in front. The mouse pad and the keys that leave a window get past it.
+      var front = Share.Stage != null ? IntPtr.Zero : Win.GetForegroundWindow(); bool guarded = Win.Guarded(front); var what = m.S("v");
+      bool leaves = m.S("t") == "m" || m.S("t") == "key" && (what.StartsWith("Win") || what == "Alt+Tab" || what.StartsWith("Volume") || what == "Play" || what == "Next" || what == "Previous");
+      if (guarded && (!leaves || !Win.StepAside())) { Explain(c, front); if (!leaves) return; }
+      if (m.S("t") == "text") { Input.Type(Clip(what, 4000), 0); return; }
+      if (m.S("t") == "key") { Input.Press(what); return; }
       var within = filming ? new RECT { Left = i.ScreenX, Top = i.ScreenY, Right = i.ScreenX + i.ScreenWidth, Bottom = i.ScreenY + i.ScreenHeight } : Input.Everywhere();
       // From the mouse pad: how far to go, as a part of one screen.
-      if (m.ContainsKey("dx") && m.S("a") != "wheel") Input.MoveBy(Math.Max(-1, Math.Min(1, m.N("dx"))) * (filming ? i.ScreenWidth : Win.GetSystemMetrics(0)), Math.Max(-1, Math.Min(1, m.N("dy"))) * (filming ? i.ScreenHeight : Win.GetSystemMetrics(1)), within);
+      if (m.ContainsKey("dx") && m.S("a") != "wheel") { if (!Input.MoveBy(Math.Max(-1, Math.Min(1, m.N("dx"))) * (filming ? i.ScreenWidth : Win.GetSystemMetrics(0)), Math.Max(-1, Math.Min(1, m.N("dy"))) * (filming ? i.ScreenHeight : Win.GetSystemMetrics(1)), within) && Share.Stage == null && !Win.Unlocked()) Explain(c, front); }
       else if (m.ContainsKey("x") && filming) Input.MoveTo(i.ScreenX + Math.Max(0, Math.Min(1, m.N("x"))) * (i.ScreenWidth - 1), i.ScreenY + Math.Max(0, Math.Min(1, m.N("y"))) * (i.ScreenHeight - 1));
       var b = m.S("b"); if (b != "right" && b != "middle") b = "left";
+      if (Share.Stage == null && (m.S("a") == "down" || m.S("a") == "click" || m.S("a") == "dbl" || m.S("a") == "right" || m.S("a") == "wheel")) { POINT p; Win.GetCursorPos(out p); var under = Win.RootAt(p.X, p.Y); if (Win.Guarded(under)) { Explain(c, under); return; } }
       switch (m.S("a")) {
         case "down": Input.Button(b, true); break;
         case "up": Input.Button(b, false); break;

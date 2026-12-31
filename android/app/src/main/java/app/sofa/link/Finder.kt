@@ -31,6 +31,8 @@ object Finder {
             }
         }
     }
+    /** Some Wi-Fi boxes swallow the call above. Then a short knock on the last known door tells whether a laptop is awake. */
+    fun knock(host: String, port: Int) = runCatching { java.net.Socket().use { it.connect(java.net.InetSocketAddress(host, port), 700) } }.isSuccess
     private fun everywhere(): List<InetAddress> = buildList {
         add(InetAddress.getByName("255.255.255.255"))
         runCatching { NetworkInterface.getNetworkInterfaces().asSequence().filter { it.isUp && !it.isLoopback }.forEach { n -> n.interfaceAddresses.mapNotNullTo(this) { it.broadcast } } }

@@ -20,7 +20,9 @@ Phone and laptop must be on the same Wi-Fi. If the phone cannot find the laptop,
 | Commands | Recorded once on the laptop, run from the phone with a live picture |
 | Control laptop | Mouse pad, keyboard, special keys, media keys and the live screen. Can be switched off in the laptop's settings |
 | Your own layout | Every panel of the control screen can be moved, resized, hidden or made see-through. Upright and sideways are remembered separately |
+| Several laptops | One app for all of them. Press the laptop's name at the top, then **Add another laptop** |
 | TV | Android TV and Google TV: install the same app, then choose the TV on the phone. The phone becomes the mouse pad |
+| Cast to any TV | Press **This phone** next to Commands, then **Cast this phone to a TV**. It opens Android's own list of TVs |
 | See the phone on the laptop | Press the phone's name on the laptop. The phone asks every time |
 
 ### Mouse pad
@@ -36,6 +38,8 @@ Phone and laptop must be on the same Wi-Fi. If the phone cannot find the laptop,
 | Three fingers up, down, sideways | All windows, desktop, next app |
 
 The two buttons under the pad work like real ones: hold one and slide to drag. Touching the picture never clicks. There, two fingers zoom, one finger looks around, and a double tap goes back to following the action.
+
+Some windows run as administrator, for example Task Manager. Windows lets no other program click or type in them, so the phone cannot either. The pointer still moves past them: Sofa gives the focus to the taskbar, and the window stays open.
 
 To arrange the screen, press the last button of the bar. Drag a panel to move it, pull a corner to resize it. The same card has ready-made layouts, pointer speed and see-through.
 
@@ -91,7 +95,8 @@ If Sofa is running, the new version is used the next time it starts.
 
 | Build | Run | Checks |
 |---|---|---|
-| `build.ps1 link-test` | `build\LinkTest.exe` | Pairing, strangers, mouse pad, live picture, slow Wi-Fi |
+| `build.ps1 link-test` | `build\LinkTest.exe` | Pairing, strangers, mouse pad, busy laptop, live picture, slow Wi-Fi |
+| same | `build\LinkTest.exe guard <report file>` | The mouse pad while a window that runs as administrator is in front. Bring one to the front after starting it |
 | `build.ps1 record-test` | `build\RecordTest.exe` | Records "open Downloads" on the real desktop and plays it back |
 | same | `build\RecordTest.exe app <Sofa.exe> <folder>` | The same, with the finished app's own buttons |
 | same | `build\RecordTest.exe all <Sofa.exe> <folder> <adb.exe>` | Laptop and phone app together, needs an emulator on port 5584 |

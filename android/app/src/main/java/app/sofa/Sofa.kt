@@ -44,7 +44,9 @@ object Sofa {
     var tv = false; private set
 
     var place by mutableStateOf(Place.Welcome)
-    var laptop by mutableStateOf<Laptop?>(null)
+    var laptop by mutableStateOf<Laptop?>(null) // the one in use
+    var laptops by mutableStateOf(listOf<Laptop>()); private set // all that were added
+    var adding by mutableStateOf(false) // looking for one more laptop
     var online by mutableStateOf(false)
     var trouble by mutableStateOf<String?>(null)
     var commands by mutableStateOf(listOf<Cmd>())
@@ -64,10 +66,10 @@ object Sofa {
     var openUrl by mutableStateOf<String?>(null)
 
     fun begin(a: Application) {
-        app = a; memory = Memory(a); laptop = memory.laptop; look = memory.look; light = memory.light; screen = memory.screen
+        app = a; memory = Memory(a); laptops = memory.laptops; laptop = laptops.firstOrNull { it.id == memory.current } ?: laptops.firstOrNull(); look = memory.look; light = memory.light; screen = memory.screen
         tv = (a.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION || a.packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
             (a.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 && Settings.Global.getInt(a.contentResolver, "sofa_tv", 0) == 1) // to try the TV look on a pretend phone
-        commands = commandsFrom(runCatching { JSONArray(memory.commands) }.getOrDefault(JSONArray()))
+        commands = remembered()
         place = if (laptop == null) Place.Welcome else Place.Home
     }
     fun ui(block: () -> Unit) { if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block) }
@@ -76,8 +78,14 @@ object Sofa {
     // ---- Staying connected while the app is open
     @Volatile private var line: Line? = null; @Volatile private var wanted = false; private var keeper: Thread? = null; private val gate = Object()
     var visible = false; private set
-    fun wake() { visible = true; main.removeCallbacks(rest); wanted = true; synchronized(gate) { gate.notifyAll(); if (keeper?.isAlive != true) keeper = thread(name = "sofa-keeper", isDaemon = true) { keep() } } }
+    private var window: Any? = null // the window of the app that is open now
+    /** Opened again right after leaving, Android reports "opened" first and only then "the old one closed". That late news must not hang up on the new one. */
+    fun shown(by: Any) { window = by; wake() }
+    fun hidden(by: Any) { if (window !== by) return; window = null; leaveLive(); sleep() }
+    private fun wake() { visible = window != null; main.removeCallbacks(rest); if (!visible) main.postDelayed(rest, 15000); wanted = true; synchronized(gate) { gate.notifyAll(); if (keeper?.isAlive != true) keeper = thread(name = "sofa-keeper", isDaemon = true) { keep() } }; main.post(beat) }
     private val rest = Runnable { if (!Mirror.on) { wanted = false; line?.close() } }
+    /** Asks the laptop "still there?" while the app is open. Without an answer the line is dead, even if Android does not know it yet. */
+    private val beat = object : Runnable { override fun run() { main.removeCallbacks(this); if (!wanted) return; if (visible && keeper?.isAlive != true) wake(); line?.send("ping"); main.postDelayed(this, 1200) } }
     /** When the app leaves the screen, the line closes shortly after, to save battery. */
     fun sleep() { visible = false; main.removeCallbacks(rest); main.postDelayed(rest, 15000) }
 
@@ -87,23 +95,27 @@ object Sofa {
             val l = laptop
             if (l == null) { synchronized(gate) { gate.wait(1000) }; continue }
             try {
-                val c = Line.open(l.host, l.port, l.pin); line = c
+                val c = Line.open(l.host, l.port, l.pin); if (!synchronized(gate) { (laptop?.id == l.id).also { if (it) line = c } }) { c.close(); fails = 0; continue } // another laptop was chosen meanwhile
                 try {
                     c.send("hello", "id" to memory.me, "token" to l.token)
                     fails = 0
-                    while (true) { val m = c.readText(); main.post { if (line === c) got(m) } }
+                    while (true) { val m = c.readText(); if (m.optString("t") == "pong") c.timeout(4500) else main.post { if (line === c) got(m) } }
                 } finally { c.close(); if (line === c) line = null }
             } catch (e: Exception) {
                 val wrong = generateSequence(e as Throwable?) { it.cause }.any { it is WrongLaptop }
                 main.post { online = false; if (run?.busy == true) run = null; if (wrong) trouble = "A different laptop answered. For your safety I did not connect." }
             }
             if (!wanted) break
+            if (laptop?.id != l.id) { fails = 0; continue } // another laptop was chosen: go there at once
             // The laptop may have a new address since last time. Ask the network where it is now.
             fails++
-            if (fails > 0) runCatching { Finder.look(900) { f -> val now = laptop; if (now != null && f.id == now.id && (f.host != now.host || f.port != now.port)) { val moved = now.copy(host = f.host, port = f.port); memory.laptop = moved; laptop = moved } } }
+            if (fails > 0) runCatching { Finder.look(900) { f -> val now = laptop; if (now != null && f.id == now.id && (f.host != now.host || f.port != now.port)) { val there = now.copy(host = f.host, port = f.port); main.post { store(there) } } } }
             synchronized(gate) { gate.wait(minOf(4000L, 250L * fails)) }
         }
     }
+    /** Remembers what is new about a laptop: its name, or where it is in the network. */
+    private fun store(l: Laptop) { laptops = if (laptops.any { it.id == l.id }) laptops.map { if (it.id == l.id) l else it } else laptops + l; memory.laptops = laptops; if (laptop?.id == l.id) laptop = l }
+    private fun remembered() = laptop?.let { l -> commandsFrom(runCatching { JSONArray(memory.commands(l.id)) }.getOrDefault(JSONArray())) } ?: emptyList()
     fun send(type: String, vararg fields: Pair<String, Any?>): Boolean { val l = line; if (l == null || !online) return false; l.send(type, *fields); return true }
 
     private fun commandsFrom(a: JSONArray) = (0 until a.length()).mapNotNull { a.optJSONObject(it) }.map { c -> val s = c.optJSONArray("steps") ?: JSONArray(); Cmd(c.optString("id"), c.optString("name"), c.optString("color"), c.optString("icon"), c.optString("link"), (0 until s.length()).map(s::optString)) }
@@ -116,7 +128,7 @@ object Sofa {
                 val d = m.optJSONArray("devices") ?: JSONArray()
                 seats = (0 until d.length()).map(d::getJSONObject).map { Seat(it.optString("id"), it.optString("name"), it.optString("kind"), it.optBoolean("online")) }.filter { it.id != memory.me }
                 if (screen != "me" && seats.none { it.id == screen && it.kind == "tv" }) showOn("me")
-                laptop?.let { l -> val n = m.optString("name", l.name); if (n != l.name) { val v = l.copy(name = n); memory.laptop = v; laptop = v } }
+                laptop?.let { l -> val n = m.optString("name", l.name); if (n != l.name) { store(l.copy(name = n)) } }
                 take(m.optJSONArray("commands"))
             }
             "commands" -> take(m.optJSONArray("commands"))
@@ -126,6 +138,7 @@ object Sofa {
                 if (!r.busy) main.postDelayed({ if (run?.id == r.id) run = null }, if (r.state == "failed") 6000 else 2600)
             }
             "oops" -> { note = m.optString("why"); if (casting || opened.isNotEmpty() && run?.busy != true) { casting = false; leaveLive() } }
+            "note" -> note = m.optString("why")
             "off" -> { hands = false; note = m.optString("why"); if (m.optBoolean("stop")) leaveLive() } // the laptop takes its mouse back
             "show" -> if (m.optBoolean("off")) leaveLive() else place = Place.Live
             "open" -> openUrl = m.optString("url")
@@ -135,7 +148,7 @@ object Sofa {
             "touch", "nav", "type", "press", "wheel" -> Mirror.handle(m)
         }
     }
-    private fun take(a: JSONArray?) { if (a == null) return; commands = commandsFrom(a); memory.commands = a.toString() }
+    private fun take(a: JSONArray?) { if (a == null) return; commands = commandsFrom(a); laptop?.let { memory.commands(it.id, a.toString()) } }
 
     // ---- What people can do
     fun showOn(id: String) { screen = id; memory.screen = id; casting = false }
@@ -154,10 +167,10 @@ object Sofa {
     }
     fun tvOff() { if (screen != "me") send("show", "on" to screen, "off" to true); casting = false; leaveLive() }
     /** Moves the mouse or presses keys on the laptop. The laptop shows its owner that a phone is doing this. */
-    fun act(type: String, vararg fields: Pair<String, Any?>) {
-        if (!online) return
+    fun act(type: String, vararg fields: Pair<String, Any?>): Boolean {
+        if (!online) return false
         if (control && !hands) { hands = true; send("hands", "on" to true) }
-        send(type, *fields)
+        return send(type, *fields)
     }
     fun answer(choice: String? = null, text: String? = null) { val r = run ?: return; send("answer", "q" to r.question, "choice" to choice, "text" to text) }
     fun stopRun() { send("stop") }
@@ -196,12 +209,35 @@ object Sofa {
                 val last = c.readText()
                 if (last.optString("t") != "paired") { stopPair(if (last.optString("why").isNotEmpty()) last.optString("why") else "Not added."); return@thread }
                 val l = Laptop(last.getString("id"), last.optString("name"), host, port, c.fingerprint, last.getString("token"))
-                main.post { memory.laptop = l; laptop = l; pairing = null; commands = emptyList(); place = Place.Home; wake() }
+                main.post { pairing = null; memory.commands(l.id, null); store(l); use(l) }
             } catch (e: Exception) { stopPair(if (c == null) "I can’t reach that laptop. Are both on the same Wi-Fi?" else "That didn’t work. Please try again.") } finally { c?.close(); pairLine = null }
         }
     }
     private fun stopPair(why: String) = main.post { pairing = null; trouble = why }
     fun sayMatch() { pairLine?.send("match"); pairing = pairing?.copy(mine = true) }
     fun cancelPair() { pairLine?.close(); pairing = null; trouble = null }
-    fun forget(why: String? = null) { line?.close(); Mirror.stop(); memory.laptop = null; laptop = null; online = false; commands = emptyList(); seats = emptyList(); run = null; showOn("me"); hands = false; casting = false; place = Place.Welcome; trouble = why }
+    /** Switches to another laptop, or to none. */
+    fun use(l: Laptop?) {
+        val old = synchronized(gate) { laptop = l; line.also { line = null } }; old?.close(); Mirror.stop(); asks = null
+        online = false; run = null; seats = emptyList(); hands = false; casting = false; adding = false; arrange = false; opened = ""; trouble = null
+        memory.current = l?.id; commands = remembered(); place = if (l == null) Place.Welcome else Place.Home
+        wake()
+    }
+    /** A laptop answered on the network, maybe from a new address. */
+    fun met(f: Found) { laptops.firstOrNull { it.id == f.id }?.let { if (it.host != f.host || it.port != f.port) store(it.copy(host = f.host, port = f.port)) } }
+    fun addAnother() { trouble = null; adding = true; place = Place.Welcome }
+    fun stopAdding() { cancelPair(); adding = false; if (laptop != null) place = Place.Home }
+    fun forget(why: String? = null) {
+        val l = laptop ?: return; laptops = laptops.filter { it.id != l.id }; memory.laptops = laptops; memory.commands(l.id, null)
+        use(laptops.firstOrNull()); showOn("me"); if (laptop == null) trouble = why else if (why != null) note = why.replace("the laptop", "“${l.name}”")
+    }
+
+    // ---- The phone's own way to send its screen to a TV. Works with most TVs, also without Sofa on them.
+    fun castPhone() {
+        val ways = buildList {
+            if (android.os.Build.MANUFACTURER.equals("samsung", true)) { add(Intent(Intent.ACTION_MAIN).setClassName("com.samsung.android.smartmirroring", "com.samsung.android.smartmirroring.CastingActivity")); add(Intent("com.samsung.wfd.LAUNCH_WFD_PICKER_DLG")) }
+            add(Intent(Settings.ACTION_CAST_SETTINGS)); add(Intent("android.settings.WIFI_DISPLAY_SETTINGS"))
+        }
+        if (ways.none { w -> runCatching { app.startActivity(w.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }) say("Open it from your phone’s quick settings: Cast, Screen share or Smart View")
+    }
 }

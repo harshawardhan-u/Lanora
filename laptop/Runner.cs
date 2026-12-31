@@ -89,6 +89,7 @@ namespace Sofa {
 
     void Act(Run run, Step s) {
       Check();
+      if (Share.Stage == null) Win.StepAside(); // Task Manager and the like would swallow our clicks
       if (s.Type == "open") { Open(s); return; }
       if (s.Type == "key") { Pause(150); if (!s.Keys.StartsWith("Win")) Ready(s); Input.Press(s.Keys); Pause(350); return; }
       if (s.Type == "text") {

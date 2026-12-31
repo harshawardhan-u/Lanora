@@ -69,6 +69,6 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
-    override fun onStart() { super.onStart(); Sofa.wake() }
-    override fun onStop() { super.onStop(); if (!isChangingConfigurations) { Sofa.leaveLive(); Sofa.sleep() } }
+    override fun onStart() { super.onStart(); Sofa.shown(this) }
+    override fun onStop() { super.onStop(); if (!isChangingConfigurations) Sofa.hidden(this) }
 }

@@ -24,13 +24,24 @@ namespace Sofa {
     }
 
     // Moves the pointer by a little, like a mouse pad does. Remembers the bits smaller than a dot, so slow movements stay smooth.
-    static double restX, restY; static POINT put = new POINT { X = int.MinValue };
-    public static void MoveBy(double dx, double dy, RECT within) {
+    // Answers false when the pointer does not follow, because Windows keeps it to itself.
+    static double restX, restY; static POINT put = new POINT { X = int.MinValue }, held; static long heldSince;
+    static readonly Queue<KeyValuePair<long, POINT>> trail = new Queue<KeyValuePair<long, POINT>>(); // where we put it in the last moments
+    static bool Near(POINT a, POINT b) { return Math.Abs(a.X - b.X) <= 2 && Math.Abs(a.Y - b.Y) <= 2; }
+    public static bool MoveBy(double dx, double dy, RECT within) {
       POINT p; if (Share.Stage != null) p = Share.Stage.Cursor; else Win.GetCursorPos(out p);
-      if (Math.Abs(p.X - put.X) > 2 || Math.Abs(p.Y - put.Y) > 2) { restX = p.X; restY = p.Y; } // somebody else moved it meanwhile
+      long now = Util.Now(); bool follows = true; while (trail.Count > 0 && now - trail.Peek().Key > 250) trail.Dequeue();
+      if (Near(p, put)) heldSince = 0;
+      else if (trail.Any(t => Near(p, t.Value))) { // still on its way: a busy laptop carries out our movements a little late. Keep counting from where it will be, or they would get lost
+        if (heldSince == 0 || !Near(p, held)) { held = p; heldSince = now; }
+        else if (now - heldSince > 120) { follows = false; heldSince = 0; trail.Clear(); restX = p.X; restY = p.Y; }
+      } else { heldSince = 0; trail.Clear(); restX = p.X; restY = p.Y; } // somebody else moved it meanwhile
+      if (trail.Count == 0) trail.Enqueue(new KeyValuePair<long, POINT>(now, p));
       restX = Math.Max(within.Left, Math.Min(within.Right - 1, restX + dx)); restY = Math.Max(within.Top, Math.Min(within.Bottom - 1, restY + dy));
       put = new POINT { X = (int)Math.Round(restX), Y = (int)Math.Round(restY) };
+      trail.Enqueue(new KeyValuePair<long, POINT>(now, put));
       MoveTo(put.X, put.Y);
+      return follows;
     }
     // All screens together, for when nobody is watching just one of them.
     public static RECT Everywhere() { int x = Win.GetSystemMetrics(76), y = Win.GetSystemMetrics(77); return new RECT { Left = x, Top = y, Right = x + Win.GetSystemMetrics(78), Bottom = y + Win.GetSystemMetrics(79) }; }

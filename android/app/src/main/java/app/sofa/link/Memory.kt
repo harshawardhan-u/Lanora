@@ -3,6 +3,7 @@ package app.sofa.link
 import android.content.Context
 import android.os.Build
 import android.provider.Settings
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
@@ -13,11 +14,20 @@ class Memory(private val context: Context) {
     private val p = context.getSharedPreferences("sofa", Context.MODE_PRIVATE)
     val me: String get() = p.getString("me", null) ?: UUID.randomUUID().toString().also { p.edit().putString("me", it).apply() }
     val myName: String get() = Settings.Global.getString(context.contentResolver, "device_name")?.takeIf { it.isNotBlank() } ?: Build.MODEL
-    var laptop: Laptop?
-        get() = p.getString("laptop", null)?.let { runCatching { JSONObject(it) }.getOrNull() }?.let { Laptop(it.getString("id"), it.getString("name"), it.getString("host"), it.getInt("port"), it.getString("pin"), it.getString("token")) }
-        set(v) = p.edit().run { if (v == null) remove("laptop").remove("commands") else putString("laptop", JSONObject().put("id", v.id).put("name", v.name).put("host", v.host).put("port", v.port).put("pin", v.pin).put("token", v.token).toString()) }.apply()
-    /** The last known commands, so the page is not empty while connecting. */
-    var commands: String get() = p.getString("commands", "[]")!!; set(v) = p.edit().putString("commands", v).apply()
+    private fun read(j: JSONObject) = Laptop(j.getString("id"), j.getString("name"), j.getString("host"), j.getInt("port"), j.getString("pin"), j.getString("token"))
+    private fun write(v: Laptop) = JSONObject().put("id", v.id).put("name", v.name).put("host", v.host).put("port", v.port).put("pin", v.pin).put("token", v.token)
+    /** All laptops this phone was added to. */
+    var laptops: List<Laptop>
+        get() = runCatching { JSONArray(p.getString("laptops", "[]")).let { a -> (0 until a.length()).map { read(a.getJSONObject(it)) } } }.getOrDefault(emptyList())
+        set(v) = p.edit().putString("laptops", JSONArray(v.map(::write)).toString()).apply()
+    /** The one in use. */
+    var current: String? get() = p.getString("current", null); set(v) = p.edit().putString("current", v).apply()
+    /** The last known commands of a laptop, so the page is not empty while connecting. */
+    fun commands(id: String) = p.getString("commands_$id", "[]")!!
+    fun commands(id: String, value: String?) = p.edit().run { if (value == null) remove("commands_$id") else putString("commands_$id", value) }.apply()
+    init { // up to version 0.5 there was only one laptop
+        p.getString("laptop", null)?.let { old -> runCatching { read(JSONObject(old)) }.getOrNull()?.let { l -> laptops = listOf(l); current = l.id; commands(l.id, p.getString("commands", "[]")) }; p.edit().remove("laptop").remove("commands").apply() }
+    }
     var look: String get() = p.getString("look", "evening")!!; set(v) = p.edit().putString("look", v).apply()
     var light: String get() = p.getString("light", "ice")!!; set(v) = p.edit().putString("light", v).apply()
     /** How fast the pointer follows the finger, and whether the mouse pad has its two buttons. */

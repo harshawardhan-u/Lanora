@@ -146,6 +146,37 @@ namespace Sofa {
       } catch (Exception) { return false; }
     }
 
+    // Windows with more rights than Sofa, such as Task Manager. While one of them is in front, Windows quietly ignores every movement, click and key from Sofa.
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int what, IntPtr buffer, int size, out int needed);
+    [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, int index);
+    [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthorityCount(IntPtr sid);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+    static int Rights(IntPtr process) { // -1: it does not even let us ask
+      IntPtr token; if (!OpenProcessToken(process, 8, out token)) return -1;
+      int size; GetTokenInformation(token, 25, IntPtr.Zero, 0, out size); var b = Marshal.AllocHGlobal(Math.Max(size, 64));
+      try { if (!GetTokenInformation(token, 25, b, size, out size)) return -1; var sid = Marshal.ReadIntPtr(b); return Marshal.ReadInt32(GetSidSubAuthority(sid, Marshal.ReadByte(GetSidSubAuthorityCount(sid)) - 1)); } finally { Marshal.FreeHGlobal(b); CloseHandle(token); }
+    }
+    static readonly int Mine = Rights(new IntPtr(-1));
+    sealed class Asked { public IntPtr Window; public int Process; public bool Yes; }
+    static volatile Asked asked = new Asked(); // the mouse pad asks many times a second
+    public static bool Guarded(IntPtr hwnd) {
+      int id = hwnd == IntPtr.Zero ? 0 : ProcessOf(hwnd); if (id == 0) return false;
+      var a = asked; if (a.Window == hwnd && a.Process == id) return a.Yes;
+      var h = OpenProcess(0x1000, false, id); int r = -1; if (h != IntPtr.Zero) try { r = Rights(h); } finally { CloseHandle(h); }
+      a = new Asked { Window = hwnd, Process = id, Yes = r < 0 || r > Mine }; asked = a; return a.Yes;
+    }
+    // Hands the focus to the taskbar, which frees the mouse. The guarded window stays open where it is. False when even that is not allowed.
+    public static bool StepAside() {
+      if (!Guarded(GetForegroundWindow())) return true;
+      foreach (var name in new[] { "Shell_TrayWnd", "Progman" }) {
+        var h = FindWindow(name, null); if (h == IntPtr.Zero) continue;
+        SetForegroundWindow(h);
+        for (int i = 0; i < 12; i++) { if (!Guarded(GetForegroundWindow())) return true; System.Threading.Thread.Sleep(5); }
+      }
+      return false;
+    }
+
     // False on the lock screen and on Windows permission prompts, where nobody can click for you.
     public static bool Unlocked() {
       var desk = OpenInputDesktop(0, false, 0x0001);

@@ -9,8 +9,8 @@ android {
         applicationId = "app.sofa"
         minSdk = 26
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.5"
+        versionCode = 6
+        versionName = "0.6"
     }
     // Keep android/key/sofa.keystore safe: phones only accept updates signed with the same key. Make a private one before giving the app to the public.
     signingConfigs { create("sofa") { storeFile = rootProject.file("key/sofa.keystore"); storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" } }

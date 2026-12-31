@@ -65,7 +65,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.sofa.Cmd
 import app.sofa.Sofa
+import app.sofa.link.Finder
 import app.sofa.mirror.Mirror
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Where on the screen the pressed tile was, so the live picture can grow out of it. */
 object Origin { var rect: Rect? = null; var cmd: Cmd? = null }
@@ -79,8 +82,9 @@ object Origin { var rect: Rect? = null; var cmd: Cmd? = null }
         LazyVerticalGrid(GridCells.Adaptive(if (Sofa.tv) 200.dp else 150.dp), Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top)), contentPadding = PaddingValues(side, if (wide) 14.dp else 22.dp, side, (foot / dp).dp + 6.dp), horizontalArrangement = Arrangement.spacedBy(gap), verticalArrangement = Arrangement.spacedBy(gap)) {
             item("head", { GridItemSpan(maxLineSpan) }) {
                 Row(Modifier.fillMaxWidth().padding(bottom = if (wide) 2.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Txt(Sofa.laptop?.name ?: "Laptop", 25, lines = 1, wide = true)
+                    val touch = remember { MutableInteractionSource() }; val focused by touch.collectIsFocusedAsState()
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).then(if (focused && Sofa.tv) Modifier.background(room.ink.copy(alpha = .1f)) else Modifier).clickable(touch, null, role = Role.Button) { sheet = "laptops" }.semantics { contentDescription = "Your laptops" }) {
+                        Row(verticalAlignment = Alignment.CenterVertically) { Txt(Sofa.laptop?.name ?: "Laptop", 25, lines = 1, wide = true, modifier = Modifier.weight(1f, false)); Ico("down", 20.dp, room.soft, 2.2f, Modifier.padding(start = 8.dp, end = 4.dp)) }
                         Row(Modifier.padding(top = 3.dp), verticalAlignment = Alignment.CenterVertically) { val c = if (Sofa.online) Good else room.soft; Box(Modifier.size(15.dp).clip(CircleShape).background(c.copy(alpha = .2f)), Alignment.Center) { Box(Modifier.size(7.dp).clip(CircleShape).background(c)) }; Txt(if (Sofa.online) "Connected" else "Looking for it…", 15, room.soft, modifier = Modifier.padding(start = 7.dp), lines = 1) }
                     }
                     Pill(null, "settings", { sheet = "settings" }, back = Color.Transparent, says = "Settings")
@@ -104,6 +108,7 @@ object Origin { var rect: Rect? = null; var cmd: Cmd? = null }
         when (sheet) {
             "settings" -> SettingsSheet { sheet = null }
             "where" -> WhereSheet { sheet = null }
+            "laptops" -> LaptopsSheet { sheet = null }
             "edit" -> chosen?.let { EditSheet(it) { sheet = null } }
             "stream" -> chosen?.let { StreamSheet(it) { sheet = null } }
         }
@@ -124,6 +129,17 @@ object Origin { var rect: Rect? = null; var cmd: Cmd? = null }
     }
 }
 
+/** One app for all your laptops: switch between them here, or add one more. */
+@Composable private fun LaptopsSheet(close: () -> Unit) = Sheet(close) {
+    var awake by remember { mutableStateOf<Set<String>?>(null) }
+    LaunchedEffect(Unit) { while (true) { val seen = HashSet<String>(); withContext(Dispatchers.IO) { runCatching { Finder.look(1300) { f -> seen += f.id; Sofa.main.post { Sofa.met(f) } } }; Sofa.laptops.forEach { l -> if (l.id !in seen && l.id != Sofa.laptop?.id && Finder.knock(l.host, l.port)) seen += l.id } }; awake = seen; kotlinx.coroutines.delay(1500) } }
+    Txt("Your laptops", 21, wide = true)
+    Sofa.laptops.forEach { l -> val here = l.id == Sofa.laptop?.id
+        Choice("laptop", l.name, if (here) if (Sofa.online) "Connected" else "Looking for it…" else if (awake == null) "Looking for it…" else if (l.id in awake!!) "Ready" else "Not found right now", here, modifier = Modifier.ready(here)) { close(); if (!here) Sofa.use(l) }
+    }
+    Choice("plus", "Add another laptop", "Open Sofa on that laptop. This app stays the same.") { close(); Sofa.addAnother() }
+}
+
 /** Shows where the picture goes, and changes it. */
 @Composable private fun Where(tall: Int = 38, press: () -> Unit) { val tv = Sofa.screen != "me"; Pill(Sofa.tvName ?: "This phone", if (tv) "tv" else "phone", press, Modifier.widthIn(max = 200.dp), if (tv) accent.copy(alpha = .16f) else room.ink.copy(alpha = .06f), if (tv) accent else room.ink, says = "Show on: " + (Sofa.tvName ?: "this phone"), tall = tall.dp) }
 
@@ -138,8 +154,9 @@ object Origin { var rect: Rect? = null; var cmd: Cmd? = null }
     Txt("Where do you want to see it?", 21, wide = true)
     Choice("phone", "This phone", "Picture, mouse pad and keys, right here.", Sofa.screen == "me") { Sofa.showOn("me"); close() }
     val tvs = Sofa.seats.filter { it.kind == "tv" }
-    tvs.forEach { t -> Choice("tv", t.name, if (t.online) "Ready. This phone becomes the mouse pad." else "Open Sofa on this TV first.", Sofa.screen == t.id) { Sofa.showOn(t.id); close() } }
-    if (tvs.isEmpty()) Hint("tv", "To use your TV, install Sofa on it (Android TV or Google TV) and add it on the laptop, just like this phone.")
+    tvs.forEach { t -> Choice("tv", t.name, if (t.online) "Ready. This phone becomes the mouse pad." else if (Sofa.laptops.size > 1) "On this TV, open Sofa and choose “${Sofa.laptop?.name}”." else "Open Sofa on this TV first.", Sofa.screen == t.id) { Sofa.showOn(t.id); close() } }
+    Choice("cast", "Cast this phone to a TV", "Opens your phone’s own list of TVs. The TV then shows whatever is on this phone.") { close(); Sofa.castPhone() }
+    if (tvs.isEmpty()) Hint("tv", "For a sharper picture, install Sofa on an Android TV or Google TV and add it on the laptop, just like this phone.")
 }
 
 @Composable fun StreamSheet(c: Cmd, close: () -> Unit) = Sheet(close) {

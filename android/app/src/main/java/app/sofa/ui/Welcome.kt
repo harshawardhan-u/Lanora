@@ -53,6 +53,8 @@ import kotlinx.coroutines.withContext
     var found by remember { mutableStateOf(listOf<Found>()) }; var typing by remember { mutableStateOf(false) }; var address by remember { mutableStateOf("") }; var busy by remember { mutableStateOf(false) }; val pair = Sofa.pairing
     LaunchedEffect(pair == null) { while (pair == null) { withContext(Dispatchers.IO) { runCatching { Finder.look(1500) { f -> Sofa.main.post { found = (found.filter { it.id != f.id } + f).sortedBy { it.name } } } } }; delay(900) } }
     LaunchedEffect(Sofa.trouble, pair) { busy = false }
+    fun typed() { val p = address.split(":"); if (p[0].isNotEmpty()) { busy = true; Sofa.pair(p[0], p.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..65535 } ?: PORT) } }
+    val more = Sofa.adding; androidx.activity.compose.BackHandler(more) { if (pair != null) Sofa.cancelPair() else Sofa.stopAdding() }
     Box(Modifier.fillMaxSize().backdrop()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().verticalScroll(rememberScrollState()).padding(28.dp, 24.dp), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
             if (pair != null) {
@@ -64,16 +66,17 @@ import kotlinx.coroutines.withContext
                 }
             } else {
                 Finding(Modifier.size(210.dp, 132.dp))
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { Txt("Your laptop, in your hand", 25, align = TextAlign.Center, wide = true); Txt("Open Sofa on the laptop and press “Add your phone or TV”. Then choose it here.", 17, room.soft, align = TextAlign.Center) }
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) { Txt(if (more) "One more laptop" else "Your laptop, in your hand", 25, align = TextAlign.Center, wide = true); Txt(if (more) "Open Sofa on the other laptop and press “Add your phone or TV”. Then choose it here." else "Open Sofa on the laptop and press “Add your phone or TV”. Then choose it here.", 17, room.soft, align = TextAlign.Center) }
                 Column(Modifier.widthIn(max = 460.dp).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-                    found.forEachIndexed { n, f -> Choice("laptop", f.name, if (busy) "Connecting…" else if (f.adding) "Ready to add" else "Press “Add” on the laptop first", enabled = !busy, modifier = Modifier.ready(n == 0)) { busy = true; Sofa.pair(f.host, f.port) } }
-                    if (found.isEmpty()) Hint("wifi", "Looking for your laptop on this Wi-Fi…")
+                    found.filter { f -> f.adding || Sofa.laptops.none { it.id == f.id } }.forEachIndexed { n, f -> Choice("laptop", f.name, if (busy) "Connecting…" else if (f.adding) "Ready to add" else "Press “Add” on the laptop first", enabled = !busy, modifier = Modifier.ready(n == 0)) { busy = true; Sofa.pair(f.host, f.port) } }
+                    if (found.none { f -> f.adding || Sofa.laptops.none { it.id == f.id } }) Hint("wifi", if (more) "Looking for another laptop on this Wi-Fi…" else "Looking for your laptop on this Wi-Fi…")
                     Sofa.trouble?.let { Txt(it, 16, Red, true, Modifier.fillMaxWidth().padding(6.dp, 4.dp), TextAlign.Center) }
-                    if (typing) Field(address, { address = it.trim().take(60) }, "Address, like 192.168.0.6", Modifier.fillMaxWidth(), keyboard = KeyboardType.Uri, done = { if (address.isNotEmpty()) { busy = true; Sofa.pair(address, PORT) } }) { Pill(null, "next", { if (address.isNotEmpty()) { busy = true; Sofa.pair(address, PORT) } }, back = room.ink, says = "Connect", tall = 42.dp) }
+                    if (typing) Field(address, { address = it.trim().take(60) }, "Address, like 192.168.0.6", Modifier.fillMaxWidth(), keyboard = KeyboardType.Uri, done = ::typed) { Pill(null, "next", ::typed, back = room.ink, says = "Connect", tall = 42.dp) }
                     else Pill("It’s not in the list", null, { typing = true }, Modifier.align(Alignment.CenterHorizontally), back = androidx.compose.ui.graphics.Color.Transparent, ink = room.soft)
                 }
             }
         }
+        if (more && pair == null) Pill(null, "back", { Sofa.stopAdding() }, Modifier.statusBarsPadding().padding(12.dp), back = androidx.compose.ui.graphics.Color.Transparent, says = "Back")
     }
 }
 

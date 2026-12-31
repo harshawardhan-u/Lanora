@@ -58,7 +58,28 @@ namespace Sofa {
       } finally { Thread.Sleep(300); Share.Stage = null; }
     }
 
-    static int Main() {
+    // With the real mouse, and a window that runs as administrator in front. Somebody else has to put it there: "LinkTest guard" then only moves the pointer a little.
+    static int Guard(string report) {
+      var words = new StringWriter(); Console.SetOut(words); var folder = Path.Combine(Path.GetTempPath(), "sofa-guard-" + Util.NewId(4)); var hub = new Hub(folder, IPAddress.Loopback, 0);
+      try {
+        hub.Start(); string id = "phone-" + Util.NewId(), token = Util.NewId(); hub.Store.Devices.Add(new Device { Id = id, Name = "Test phone", Kind = "phone", TokenHash = Util.Hex(Util.Sha(Encoding.ASCII.GetBytes(token))) });
+        using (var line = new Fake(hub.Server.ActualPort)) {
+          line.Send(new J("hello").With("id", id).With("token", token)); line.Wait("welcome"); line.Send(new J("hands").With("on", true));
+          File.WriteAllText(report + ".ready", ""); IntPtr tm = IntPtr.Zero; for (int i = 0; i < 1500 && !Win.Guarded(tm = Win.GetForegroundWindow()); i++) Thread.Sleep(10);
+          if (!Win.Guarded(tm)) { Is(false, "no window that runs as administrator came to the front"); return failed; }
+          Is(true, "in front: " + Win.Class(tm)); POINT a, b; Win.GetCursorPos(out a);
+          line.Send(new J("text").With("v", "x")); Is(line.Wait("note", 1500).S("why").Contains("administrator") && Win.GetForegroundWindow() == tm, "typing: the phone is told why it does not work");
+          int wide = Win.GetSystemMetrics(0), way = a.X > 400 ? -1 : 1; for (int k = 0; k < 20; k++) { line.Send(new J("m").With("a", "move").With("dx", way * 4.0 / wide).With("dy", 0)); Thread.Sleep(10); } Thread.Sleep(200); Win.GetCursorPos(out b);
+          Is(Math.Abs(way * (b.X - a.X) - 80) <= 4, "the pointer follows the mouse pad: " + way * (b.X - a.X) + " of 80 dots"); Is(!Win.IsIconic(tm) && Win.IsWindowVisible(tm), "and that window is still open where it was"); Console.WriteLine("       now in front: " + Win.Class(Win.GetForegroundWindow()));
+          var r = Win.Frame(tm); int x = (r.Left + r.Right) / 2, y = r.Top + 14; if (Win.RootAt(x, y) == tm) { Input.MoveTo(x, y); Thread.Sleep(5200); if (Win.RootAt(x, y) == tm) { line.Send(new J("m").With("a", "click")); Is(line.Wait("note", 1500).S("why").Contains("administrator"), "clicking on it: the phone is told why it does not work"); } }
+          Input.MoveTo(a.X, a.Y);
+        }
+      } catch (Exception e) { Is(false, e.ToString()); } finally { hub.Dispose(); Thread.Sleep(200); try { Directory.Delete(folder, true); } catch (Exception) { } Console.WriteLine(failed == 0 ? "ALL GOOD" : failed + " failed"); File.WriteAllText(report, words.ToString()); }
+      return failed;
+    }
+
+    static int Main(string[] args) {
+      if (args.Length == 2 && args[0] == "guard") return Guard(args[1]);
       Console.OutputEncoding = Encoding.UTF8;
       var folder = Path.Combine(Path.GetTempPath(), "sofa-link-" + Util.NewId(4));
       var hub = new Hub(folder, IPAddress.Loopback, 0); hub.Start(); int port = hub.Server.ActualPort;
@@ -109,7 +130,12 @@ namespace Sofa {
           clear(); line.Send(new J("m").With("a", "click").With("b", "right")); Thread.Sleep(200); Is(flags() == 0x18, "right button"); clear(); line.Send(new J("m").With("a", "click").With("b", "middle")); Thread.Sleep(200); Is(flags() == 0x60, "middle button"); clear(); line.Send(new J("m").With("a", "down")); line.Send(new J("m").With("a", "up")); line.Send(new J("key").With("v", "Ctrl+C")); Thread.Sleep(250); Is(flags() == 0x1006, "hold, let go, and keys");
           hub.StopAll(); Is(line.Wait("off").S("why").Contains("Stopped") && hub.Holding.Count == 0, "Stop on the laptop takes the mouse back"); clear(); line.Send(new J("m").With("a", "click")); Thread.Sleep(150); Is(flags() == 0, "and later clicks are ignored");
           hub.FullControl = false; line.Send(new J("hands").With("on", true)); Is(line.Wait("off").S("why").Contains("switched off") && hub.Holding.Count == 0, "with free control switched off there is no mouse pad"); hub.FullControl = true;
-          using (var other = new Fake(port)) { other.Send(hello); other.Wait("welcome"); other.Send(new J("hands").With("on", true)); Thread.Sleep(150); Is(hub.Holding.Count == 1, "the phone comes back and carries on"); } Thread.Sleep(300); Is(hub.Holding.Count == 0, "a phone that disappears lets go of the mouse");
+          line.Send(new J("ping")); Is(line.Wait("pong", 500).Count > 0, "the laptop answers a heartbeat");
+          // A busy laptop carries out movements a little late. None of them may get lost.
+          var whole = Input.Divert; var queue = new Queue<KeyValuePair<long, INPUT[]>>(); bool busy = true; Input.Divert = list => { lock (queue) queue.Enqueue(new KeyValuePair<long, INPUT[]>(Util.Now() + 35, list)); };
+          var lag = new Thread(() => { while (true) { INPUT[] now = null; lock (queue) { if (queue.Count > 0 && queue.Peek().Key <= Util.Now()) now = queue.Dequeue().Value; else if (!busy && queue.Count == 0) return; } if (now != null) whole(now); else Thread.Sleep(1); } }); lag.Start();
+          Share.Stage.Cursor = new POINT { X = 200, Y = 300 }; line.Send(new J("hands").With("on", true)); for (int k = 0; k < 60; k++) { line.Send(new J("m").With("a", "move").With("dx", 8.0 / across).With("dy", 0)); Thread.Sleep(8); } Thread.Sleep(150); busy = false; lag.Join(); Is(Math.Abs(Share.Stage.Cursor.X - 680) <= 2, "on a busy laptop no movement gets lost: " + (Share.Stage.Cursor.X - 200) + " of 480 dots");
+          Input.Divert = list => { }; bool told = false; for (int k = 0; k < 20; k++) { if (!Input.MoveBy(9, 0, Input.Everywhere())) told = true; Thread.Sleep(10); } Input.Divert = whole; Is(told, "Sofa notices when Windows does not move the pointer"); Thread.Sleep(120); Share.Stage.Cursor = new POINT { X = 500, Y = 300 }; line.Send(new J("m").With("a", "move").With("dx", 10.0 / across).With("dy", 0)); Thread.Sleep(100); Is(Math.Abs(Share.Stage.Cursor.X - 510) <= 1, "and carries on from the right place afterwards"); line.Send(new J("hands").With("on", false)); Thread.Sleep(100);
           Share.Stage = null; Input.Divert = null;
           view.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); var screen = view.Wait("screen", 8000); Is(screen.I("w") > 0, "watching starts: " + screen.I("w") + "x" + screen.I("h"));
           view.Send(new J("sound").With("on", true));
@@ -144,7 +170,12 @@ namespace Sofa {
           }
           // Many real phones keep the newest pictures back until more arrive. The picture must never freeze because of that.
           foreach (int hold in new[] { 0, 1, 3, 6, 60 }) Freeze(hub, port, id, token, hold);
-          hub.Forget(hub.Store.Devices[0]); Is(line.Wait("removed").Count > 0 && line.Gone(), "a removed phone is disconnected at once");
+          line.Send(new J("hands").With("on", true)); Thread.Sleep(100);
+          using (var other = new Fake(port)) {
+            other.Send(hello); other.Wait("welcome"); Is(line.Gone(), "when a phone comes back on a new line, the old one is closed"); other.Send(new J("hands").With("on", true)); Thread.Sleep(150); Is(hub.Holding.Count == 1, "and it carries on");
+          }
+          Thread.Sleep(300); Is(hub.Holding.Count == 0, "a phone that disappears lets go of the mouse");
+          using (var last = new Fake(port)) { last.Send(hello); last.Wait("welcome"); hub.Forget(hub.Store.Devices[0]); Is(last.Wait("removed").Count > 0 && last.Gone(), "a removed phone is disconnected at once"); }
         }
         using (var f = new Fake(port)) { f.Send(new J("hello").With("id", id).With("token", token)); Is(f.Wait("no").S("why") == "unknown", "and cannot come back"); }
       } finally { hub.Dispose(); Thread.Sleep(200); try { Directory.Delete(folder, true); } catch (Exception) { } }

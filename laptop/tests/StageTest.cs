@@ -52,7 +52,7 @@ namespace Sofa {
       Share.Stage = new Stage { Front = new RECT { Left = 300, Top = 120, Right = 1300, Bottom = 840 }, Cursor = new POINT { X = mx, Y = my } };
       if (real) Share.Stage = null;
       if (!real) Input.Divert = list => { foreach (var i in list) if (i.Type == 0) { var m = i.Data.Mouse; if ((m.Flags & 1) != 0) { int l = Win.GetSystemMetrics(76), t = Win.GetSystemMetrics(77), w = Win.GetSystemMetrics(78), h = Win.GetSystemMetrics(79); mx = (int)Math.Round(l + m.X / 65535.0 * (w - 1)); my = (int)Math.Round(t + m.Y / 65535.0 * (h - 1)); if (Share.Stage != null) Share.Stage.Cursor = new POINT { X = mx, Y = my }; } else if ((m.Flags & 0x800) != 0) { scroll = Math.Max(-1800, Math.Min(0, scroll + m.Data)); Log("wheel " + m.Data + " at " + mx + "," + my); } else Log("mouse " + m.Flags + " at " + mx + "," + my); } else { var k = i.Data.Keyboard; if ((k.Flags & 2) == 0) { if ((k.Flags & 4) != 0) { typed += (char)k.Scan; Log("char " + (char)k.Scan); } else Log("key " + Input.NameOf(k.Key)); } } };
-      var hub = new Hub(Path.Combine(folder, "data"), IPAddress.Loopback, int.Parse(Environment.GetEnvironmentVariable("SOFA_PORT") ?? Server.Port.ToString())); hub.Name = "Living room laptop";
+      var hub = new Hub(Path.Combine(folder, "data"), IPAddress.Loopback, int.Parse(Environment.GetEnvironmentVariable("SOFA_PORT") ?? Server.Port.ToString())); hub.Name = Environment.GetEnvironmentVariable("SOFA_NAME") ?? "Living room laptop";
       Func<string, string, Step> key = (k, n) => new Step { Type = "key", Keys = k };
       if (hub.Store.Commands.Count == 0) {
         Action<string, string, string, string, Step[]> add = (n, c, i, l, s) => hub.Keep(n, c, i, s.ToList(), l);

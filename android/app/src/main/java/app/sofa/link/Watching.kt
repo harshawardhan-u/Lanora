@@ -40,6 +40,7 @@ class Watching {
             try {
                 Line.open(l.host, l.port, l.pin).also { line = it }.use2 { c ->
                     c.send("hello", "id" to Sofa.memory.me, "token" to l.token, "role" to "view")
+                    c.timeout(7000) // the laptop says where the pointer is every two seconds, even when nothing moves: silence means the line is dead
                     if (Sofa.memory.sound) sound(true)
                     while (!stop) { val p = c.read(); tries = 0; when (p.type) { VIDEO -> video(p.data, c); SOUND -> speaker?.play(p.data); TEXT -> news(JSONObject(String(p.data))) } }
                 }

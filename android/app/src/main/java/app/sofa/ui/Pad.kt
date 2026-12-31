@@ -107,7 +107,7 @@ private class Ring(val at: Offset, val twice: Boolean) { var age = 0f }
         val dx = d.x / density; val dy = d.y / density; val pace = hypot(dx, dy) / ms.coerceAtLeast(1)
         val gain = quick * (.9f + minOf(2.6f, pace * 1.6f)) / 1920f; val shape = if (s.height > 0) s.width / s.height.toFloat() else 1.6f // slow is exact, fast goes far
         val x = dx * gain; val y = dy * gain * shape
-        s.nudge(x, y); Sofa.act("m", "a" to "move", "dx" to x.toDouble(), "dy" to y.toDouble())
+        if (Sofa.act("m", "a" to "move", "dx" to x.toDouble(), "dy" to y.toDouble())) s.nudge(x, y) // never pretend: without a line to the laptop the pointer stays where it is
     }
     fun click(b: String, at: Offset) { Sofa.act("m", "a" to "click", "b" to b); rings += Ring(at, b != "left"); alive = true; feel.performHapticFeedback(HapticFeedbackType.ContextClick) }
     Column(modifier.fillMaxSize()) {
@@ -160,7 +160,8 @@ private class Ring(val at: Offset, val twice: Boolean) { var age = 0f }
                 rings.forEach { g -> val o = 1 - g.age; drawCircle(light.copy(alpha = o * .9f), (12 + 46 * g.age).dp.toPx(), g.at, style = Stroke(2.dp.toPx())); if (g.twice) drawCircle(light.copy(alpha = o * .6f), (4 + 28 * g.age).dp.toPx(), g.at, style = Stroke(2.dp.toPx())) }
             }
         }, Alignment.Center) {
-            if (!able) Txt("Mouse and keys are switched off on the laptop. You can still watch and press commands.", 15, room.soft, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(24.dp).widthIn(max = 300.dp))
+            if (!Sofa.online) Txt("Getting back to your laptop…", 15, room.soft, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(24.dp).widthIn(max = 300.dp))
+            else if (!able) Txt("Mouse and keys are switched off on the laptop. You can still watch and press commands.", 15, room.soft, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(24.dp).widthIn(max = 300.dp))
             else if (hint) BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) { val tall = maxHeight
                 if (tall > 170.dp && maxWidth > 190.dp) Column(Modifier.graphicsLayer { alpha = if (tick < 0 || spots.isEmpty()) 1f else .25f }.clip(RoundedCornerShape(16.dp)).background(room.panel.copy(alpha = .82f)).padding(18.dp, 13.dp), Arrangement.spacedBy(5.dp)) {
                     listOf("Slide" to "move", "Tap" to "click", "Two fingers" to "scroll", "Two-finger tap" to "right click", "Hold, slide" to "drag").take(if (tall > 230.dp) 5 else 3).forEach { (a, b) -> Row { Txt(a, 14, room.ink, true, Modifier.widthIn(min = 112.dp)); Txt(b, 14, room.soft) } }
