@@ -3,7 +3,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Sofa {
+namespace Lanora {
   [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
   public struct CaptureInfo {
     public int Width, Height, ScreenX, ScreenY, ScreenWidth, ScreenHeight, Hardware;
@@ -28,21 +28,21 @@ namespace Sofa {
   [UnmanagedFunctionPointer(CallingConvention.StdCall)] public delegate void SoundCallback(IntPtr user, IntPtr data, int size);
 
   public static class Engine {
-    const string Dll = "SofaEngine.dll";
-    [DllImport(Dll)] public static extern IntPtr SofaCaptureStart(int monitor, int maxWidth, int fps, int bitrate, VideoCallback callback, IntPtr user, out CaptureInfo info);
-    [DllImport(Dll)] public static extern void SofaCaptureFeed(IntPtr capture, byte[] bgra);
-    [DllImport(Dll)] public static extern void SofaCaptureKeyframe(IntPtr capture);
-    [DllImport(Dll)] public static extern void SofaCaptureBitrate(IntPtr capture, int bitrate);
-    [DllImport(Dll)] public static extern void SofaCaptureStop(IntPtr capture);
-    [DllImport(Dll)] public static extern IntPtr SofaDecoderStart(PictureCallback callback, IntPtr user);
-    [DllImport(Dll)] public static extern int SofaDecoderPush(IntPtr decoder, byte[] data, int size, long timeUs);
-    [DllImport(Dll)] public static extern void SofaDecoderStop(IntPtr decoder);
-    [DllImport(Dll)] public static extern IntPtr SofaSoundStart(SoundCallback callback, IntPtr user);
-    [DllImport(Dll)] public static extern void SofaSoundStop(IntPtr sound);
-    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int SofaElementAt(int x, int y, out ElementInfo info);
-    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int SofaFocusedElement(out ElementInfo info);
-    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int SofaFindElement(long window, ref ElementInfo wanted, double relX, double relY, out ElementInfo found);
-    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int SofaElementValue(long window, string name, int kind, StringBuilder value, int capacity);
+    const string Dll = "LanoraEngine.dll";
+    [DllImport(Dll)] public static extern IntPtr LanoraCaptureStart(int monitor, int maxWidth, int fps, int bitrate, VideoCallback callback, IntPtr user, out CaptureInfo info);
+    [DllImport(Dll)] public static extern void LanoraCaptureFeed(IntPtr capture, byte[] bgra);
+    [DllImport(Dll)] public static extern void LanoraCaptureKeyframe(IntPtr capture);
+    [DllImport(Dll)] public static extern void LanoraCaptureBitrate(IntPtr capture, int bitrate);
+    [DllImport(Dll)] public static extern void LanoraCaptureStop(IntPtr capture);
+    [DllImport(Dll)] public static extern IntPtr LanoraDecoderStart(PictureCallback callback, IntPtr user);
+    [DllImport(Dll)] public static extern int LanoraDecoderPush(IntPtr decoder, byte[] data, int size, long timeUs);
+    [DllImport(Dll)] public static extern void LanoraDecoderStop(IntPtr decoder);
+    [DllImport(Dll)] public static extern IntPtr LanoraSoundStart(SoundCallback callback, IntPtr user);
+    [DllImport(Dll)] public static extern void LanoraSoundStop(IntPtr sound);
+    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int LanoraElementAt(int x, int y, out ElementInfo info);
+    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int LanoraFocusedElement(out ElementInfo info);
+    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int LanoraFindElement(long window, ref ElementInfo wanted, double relX, double relY, out ElementInfo found);
+    [DllImport(Dll, CharSet = CharSet.Unicode)] public static extern int LanoraElementValue(long window, string name, int kind, StringBuilder value, int capacity);
   }
 
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X, Y; }
@@ -137,16 +137,7 @@ namespace Sofa {
     public static bool Belongs(IntPtr root, IntPtr window) { return root == window || GetAncestor(root, 3) == GetAncestor(window, 3); }
     public static bool Cloaked(IntPtr hwnd) { int v; return DwmGetWindowAttribute(hwnd, 14, out v, 4) == 0 && v != 0; }
 
-    // Windows keeps phones out on a Wi-Fi it calls "Public", which is how new laptops start.
-    public static bool PublicWifi() {
-      try {
-        var t = Type.GetTypeFromCLSID(new Guid("DCB00C01-570F-4A9B-8D69-199FDBA5723B")); var call = System.Reflection.BindingFlags.InvokeMethod; var list = Activator.CreateInstance(t); bool any = false;
-        foreach (var n in (System.Collections.IEnumerable)t.InvokeMember("GetNetworks", call, null, list, new object[] { 1 })) { any = true; if (Convert.ToInt32(n.GetType().InvokeMember("GetCategory", call, null, n, null)) != 0) return false; }
-        return any;
-      } catch (Exception) { return false; }
-    }
-
-    // Windows with more rights than Sofa, such as Task Manager. While one of them is in front, Windows quietly ignores every movement, click and key from Sofa.
+    // Windows with more rights than Lanora, such as Task Manager. While one of them is in front, Windows quietly ignores every movement, click and key from Lanora.
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool OpenProcessToken(IntPtr process, int access, out IntPtr token);
     [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int what, IntPtr buffer, int size, out int needed);
     [DllImport("advapi32.dll")] static extern IntPtr GetSidSubAuthority(IntPtr sid, int index);

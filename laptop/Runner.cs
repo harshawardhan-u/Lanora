@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   public sealed class Run {
     public string Id = Util.NewId(6), CommandId = "", Name = "", State = "running", Doing = "", Why = "", Question = ""; // running, asking, done, failed, stopped
     public string Ask = ""; // stuck, confirm, password
@@ -38,7 +38,7 @@ namespace Sofa {
         stop = false; answer = null; opened.Clear();
         var run = Current = new Run { CommandId = command.Id, Name = command.Name, Total = command.Steps.Count };
         var steps = command.Steps.Select(s => Step.From(s.ToJson())).ToList();
-        new Thread(() => Work(run, steps, seen)) { IsBackground = true, Name = "Sofa runner" }.Start();
+        new Thread(() => Work(run, steps, seen)) { IsBackground = true, Name = "Lanora runner" }.Start();
         return run;
       }
     }
@@ -127,7 +127,7 @@ namespace Sofa {
     static void Aim(Step s, IntPtr window, ref ElementInfo at, out int x, out int y) {
       if (at.Right > at.Left) { // the window may have moved when it came to the front
         ElementInfo again; var w = Want(s);
-        if (Engine.SofaFindElement(window.ToInt64(), ref w, s.WinX, s.WinY, out again) == 1) at = again;
+        if (Engine.LanoraFindElement(window.ToInt64(), ref w, s.WinX, s.WinY, out again) == 1) at = again;
       }
       if (at.Right > at.Left) {
         // Named things are clicked in the middle. In big areas, such as a drawing, the exact spot matters.
@@ -144,7 +144,7 @@ namespace Sofa {
       var root = Win.RootAt(x, y);
       if (Win.Belongs(root, window)) return true;
       ElementInfo e; // lists and menus sometimes live in a window of their own
-      return s.Name.Length > 0 && SameApp(root, s) && Engine.SofaElementAt(x, y, out e) == 1 && e.Name == s.Name && e.Kind == s.Kind;
+      return s.Name.Length > 0 && SameApp(root, s) && Engine.LanoraElementAt(x, y, out e) == 1 && e.Name == s.Name && e.Kind == s.Kind;
     }
 
     // Something that always stays on top, like a small video window, is in the way. Slide the app out from under it.
@@ -203,7 +203,7 @@ namespace Sofa {
           if (seen == IntPtr.Zero && Win.Class(h) == s.WindowClass) seen = h;
           if (s.Type == "scroll" || s.Name.Length == 0 && s.AutomationId.Length == 0) { if (Win.Class(h) != s.WindowClass) continue; at = new ElementInfo(); return h; }
           var want = Want(s);
-          if (Engine.SofaFindElement(h.ToInt64(), ref want, s.WinX, s.WinY, out at) == 1) return h;
+          if (Engine.LanoraFindElement(h.ToInt64(), ref want, s.WinX, s.WinY, out at) == 1) return h;
         }
         Thread.Sleep(160);
       }

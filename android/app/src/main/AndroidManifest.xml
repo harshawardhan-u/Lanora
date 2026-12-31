@@ -12,7 +12,7 @@
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="false" />
 
-    <application android:name=".SofaApp" android:label="Sofa" android:icon="@mipmap/icon" android:banner="@drawable/banner" android:theme="@style/Sofa"
+    <application android:name=".LanoraApp" android:label="Lanora" android:icon="@mipmap/icon" android:banner="@drawable/banner" android:theme="@style/Lanora"
         android:allowBackup="false" android:fullBackupContent="false" android:dataExtractionRules="@xml/no_backup" android:usesCleartextTraffic="false" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density">
@@ -20,6 +20,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- The code on the laptop's "Add" window: its page opens the app here and says which laptop it is. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="lanora" android:host="add" />
             </intent-filter>
         </activity>
         <service android:name=".mirror.MirrorService" android:exported="false" android:foregroundServiceType="mediaProjection" />

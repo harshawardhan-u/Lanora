@@ -6,7 +6,7 @@ using System.Net;
 using System.Text;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   // Someone who wants to be added. Both people have to say the numbers match.
   public sealed class Pairing { public string Id, Name, Kind, Number = ""; public Conn Conn; public byte[] Mine, Theirs; public bool HereYes, ThereYes; }
 
@@ -35,10 +35,11 @@ namespace Sofa {
     public void Start() {
       Server.Start();
       // Wakes the video chip once, without filming anything, so the first picture on the phone opens quickly.
-      ThreadPool.QueueUserWorkItem(x => { CaptureInfo i; VideoCallback nothing = (u, d, n, t, k) => { }; var c = Engine.SofaCaptureStart(-1, 1280, 30, 2000000, nothing, IntPtr.Zero, out i); if (c != IntPtr.Zero) { Engine.SofaCaptureFeed(c, new byte[1280 * 720 * 4]); Thread.Sleep(250); Engine.SofaCaptureStop(c); } GC.KeepAlive(nothing); });
+      ThreadPool.QueueUserWorkItem(x => { CaptureInfo i; VideoCallback nothing = (u, d, n, t, k) => { }; var c = Engine.LanoraCaptureStart(-1, 1280, 30, 2000000, nothing, IntPtr.Zero, out i); if (c != IntPtr.Zero) { Engine.LanoraCaptureFeed(c, new byte[1280 * 720 * 4]); Thread.Sleep(250); Engine.LanoraCaptureStop(c); } GC.KeepAlive(nothing); });
     }
     public void Save() { Store.Save(); Changed(); }
     public void Tell(J message, Func<Conn, bool> which = null) { Conn[] now; lock (gate) now = lines.ToArray(); foreach (var c in now) if (which == null || which(c)) c.Send(message); }
+    public bool Busy { get { lock (gate) if (lines.Count > 0) return true; return Runner.Busy; } } // a phone is using this laptop
     public bool Online(string id) { lock (gate) return lines.Any(c => c.Device.Id == id); }
     public bool Send(string id, J message) { bool any = false; Tell(message, c => c.Device.Id == id && (any = true)); return any; }
 
@@ -155,12 +156,12 @@ namespace Sofa {
         case "again": c.StartOver(true); Share.Refresh(); break;
         case "seen": c.Shown(m.L("p")); if (c.NeedsKey) Share.Refresh(); break;
         case "show": { // put the live screen on a TV, or take it off again
-          if (!Send(m.S("on"), new J("show").With("off", m.B("off")))) c.Send(new J("oops").With("why", "That TV is not connected. Open Sofa on it first."));
+          if (!Send(m.S("on"), new J("show").With("off", m.B("off")))) c.Send(new J("oops").With("why", "That TV is not connected. Open Lanora on it first."));
           break; }
         case "open": { // let the TV open a page or film in its own app
           Uri uri;
           if (!Uri.TryCreate(m.S("url"), UriKind.Absolute, out uri) || uri.Scheme != "https") break;
-          if (!Send(m.S("on"), new J("open").With("url", uri.AbsoluteUri))) c.Send(new J("oops").With("why", "That TV is not connected. Open Sofa on it first."));
+          if (!Send(m.S("on"), new J("open").With("url", uri.AbsoluteUri))) c.Send(new J("oops").With("why", "That TV is not connected. Open Lanora on it first."));
           break; }
         case "edit": {
           Command cmd; lock (Store) cmd = Store.Commands.FirstOrDefault(x => x.Id == m.S("id"));
@@ -225,7 +226,7 @@ namespace Sofa {
       Command cmd; lock (Store) cmd = Store.Commands.FirstOrDefault(x => x.Id == id);
       var viewer = !string.IsNullOrEmpty(on) ? on : from != null ? from.Device.Id : null;
       Func<bool> seen = viewer == null ? (Func<bool>)null : () => Share.Viewers.Any(v => v.Device.Id == viewer && v.Seen > 0);
-      string why = cmd == null ? "That command is gone." : !string.IsNullOrEmpty(on) && !Online(on) ? "That TV is not connected. Open Sofa on it first." : Recorder.On ? "The laptop is recording right now." : Runner.Start(cmd, seen) == null ? "The laptop is still busy with another command." : "";
+      string why = cmd == null ? "That command is gone." : !string.IsNullOrEmpty(on) && !Online(on) ? "That TV is not connected. Open Lanora on it first." : Recorder.On ? "The laptop is recording right now." : Runner.Start(cmd, seen) == null ? "The laptop is still busy with another command." : "";
       if (why.Length > 0) { if (from != null) from.Send(new J("oops").With("why", why)); return why; }
       if (!string.IsNullOrEmpty(on)) Send(on, new J("show"));
       return "";

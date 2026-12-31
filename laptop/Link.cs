@@ -15,14 +15,14 @@ using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   public static class Identity {
     // This laptop's own key. It is locked with the Windows account, so copying the file elsewhere is useless.
     public static X509Certificate2 Load(string folder) {
       var file = Path.Combine(folder, "identity");
       try { if (File.Exists(file)) return Open(ProtectedData.Unprotect(File.ReadAllBytes(file), null, DataProtectionScope.CurrentUser)); } catch (CryptographicException) { File.Copy(file, file + ".unreadable-" + Util.Now(), true); }
       using (var key = RSA.Create(2048)) {
-        var request = new CertificateRequest("CN=Sofa", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
+        var request = new CertificateRequest("CN=Lanora", key, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         using (var made = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-2), DateTimeOffset.UtcNow.AddYears(30))) {
           var pfx = made.Export(X509ContentType.Pfx);
           File.WriteAllBytes(file, ProtectedData.Protect(pfx, null, DataProtectionScope.CurrentUser));
@@ -75,8 +75,8 @@ namespace Sofa {
 
     public Conn(TcpClient tcp, SslStream ssl) { this.tcp = tcp; this.ssl = ssl; From = ((IPEndPoint)tcp.Client.RemoteEndPoint).Address.ToString(); }
     public void Begin() {
-      new Thread(Write) { IsBackground = true, Name = "Sofa send" }.Start();
-      new Thread(Read) { IsBackground = true, Name = "Sofa receive" }.Start();
+      new Thread(Write) { IsBackground = true, Name = "Lanora send" }.Start();
+      new Thread(Read) { IsBackground = true, Name = "Lanora receive" }.Start();
     }
 
     public void Send(J message) { Put(texts, Pack(Text, Encoding.UTF8.GetBytes(message.ToString()))); }
@@ -163,12 +163,12 @@ namespace Sofa {
     public void Start() {
       listener = new TcpListener(bind, port);
       listener.Start(16);
-      new Thread(Accept) { IsBackground = true, Name = "Sofa door" }.Start();
-      if (port != Port) return; // tests on another port must not answer for the real Sofa
+      new Thread(Accept) { IsBackground = true, Name = "Lanora door" }.Start();
+      if (port != Port) return; // tests on another port must not answer for the real Lanora
       try {
         finder = new UdpClient(AddressFamily.InterNetwork);
         finder.Client.Bind(new IPEndPoint(bind, FindPort));
-        new Thread(Answer) { IsBackground = true, Name = "Sofa finder" }.Start();
+        new Thread(Answer) { IsBackground = true, Name = "Lanora finder" }.Start();
       } catch (SocketException) { Problem = "Phones cannot find this laptop on their own right now. You can still type its address."; }
     }
 

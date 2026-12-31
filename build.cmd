@@ -8,8 +8,8 @@ if not exist build\obj mkdir build\obj
 if "%VSROOT%"=="" set "VSROOT=D:\VS2022\Product"
 if not defined VSCMD_VER call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat" >nul 2>nul || exit /b 1
 if "%1"=="app" goto app
-cl /nologo /std:c++17 /O2 /EHsc /MT /W3 /DUNICODE /D_UNICODE /DNOMINMAX_OFF /Fobuild\obj\ /LD engine\capture.cpp engine\elements.cpp engine\sound.cpp /Fe:build\SofaEngine.dll /link /IMPLIB:build\obj\SofaEngine.lib d3d11.lib dxgi.lib mfplat.lib mf.lib mfuuid.lib wmcodecdspuuid.lib strmiids.lib ole32.lib oleaut32.lib user32.lib uiautomationcore.lib || exit /b 1
-if "%1"=="test" cl /nologo /std:c++17 /O2 /EHsc /MT /DUNICODE /Fobuild\obj\ engine\test.cpp build\obj\SofaEngine.lib user32.lib gdi32.lib /Fe:build\engine-test.exe || exit /b 1
+cl /nologo /std:c++17 /O2 /EHsc /MT /W3 /DUNICODE /D_UNICODE /DNOMINMAX_OFF /Fobuild\obj\ /LD engine\capture.cpp engine\elements.cpp engine\sound.cpp /Fe:build\LanoraEngine.dll /link /IMPLIB:build\obj\LanoraEngine.lib d3d11.lib dxgi.lib mfplat.lib mf.lib mfuuid.lib wmcodecdspuuid.lib strmiids.lib ole32.lib oleaut32.lib user32.lib uiautomationcore.lib || exit /b 1
+if "%1"=="test" cl /nologo /std:c++17 /O2 /EHsc /MT /DUNICODE /Fobuild\obj\ engine\test.cpp build\obj\LanoraEngine.lib user32.lib gdi32.lib /Fe:build\engine-test.exe || exit /b 1
 if "%1"=="engine" exit /b 0
 if "%1"=="test" exit /b 0
 :app

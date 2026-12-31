@@ -59,7 +59,7 @@ static ComPtr<IUIAutomationElement> climb(ComPtr<IUIAutomationElement> el) {
   return el;
 }
 
-SOFA int __stdcall SofaElementAt(int x, int y, ElementInfo* info) {
+LANORA int __stdcall LanoraElementAt(int x, int y, ElementInfo* info) {
   auto a = automation(); if (!a) return 0;
   ComPtr<IUIAutomationElement> el;
   if (FAILED(a->ElementFromPoint({x, y}, &el)) || !el) return 0;
@@ -68,7 +68,7 @@ SOFA int __stdcall SofaElementAt(int x, int y, ElementInfo* info) {
   return 1;
 }
 
-SOFA int __stdcall SofaFocusedElement(ElementInfo* info) {
+LANORA int __stdcall LanoraFocusedElement(ElementInfo* info) {
   auto a = automation(); if (!a) return 0;
   ComPtr<IUIAutomationElement> el;
   if (FAILED(a->GetFocusedElement(&el)) || !el) return 0;
@@ -88,7 +88,7 @@ static ComPtr<IUIAutomationCondition> is(PROPERTYID id, int number) {
 
 // Looks for the same thing again: by its name and kind first, then its inner id.
 // When several match, the one with the same parent and the closest place wins.
-SOFA int __stdcall SofaFindElement(int64_t window, const ElementInfo* want, double relX, double relY, ElementInfo* found) {
+LANORA int __stdcall LanoraFindElement(int64_t window, const ElementInfo* want, double relX, double relY, ElementInfo* found) {
   auto a = automation(); if (!a) return 0;
   ComPtr<IUIAutomationElement> root;
   if (FAILED(a->ElementFromHandle((UIA_HWND)window, &root)) || !root) return 0;
@@ -128,7 +128,7 @@ SOFA int __stdcall SofaFindElement(int64_t window, const ElementInfo* want, doub
 }
 
 // Reads what is written in a box, such as a browser's address bar.
-SOFA int __stdcall SofaElementValue(int64_t window, const wchar_t* name, int controlType, wchar_t* value, int capacity) {
+LANORA int __stdcall LanoraElementValue(int64_t window, const wchar_t* name, int controlType, wchar_t* value, int capacity) {
   auto a = automation(); if (!a) return 0;
   ComPtr<IUIAutomationElement> root, el;
   if (FAILED(a->ElementFromHandle((UIA_HWND)window, &root)) || !root) return 0;

@@ -1,4 +1,4 @@
-// The look of Sofa on the laptop: dark glass, thin lines, a quiet field of dots, and a few plain building blocks.
+// The look of Lanora on the laptop: dark glass, thin lines, a quiet field of dots, and a few plain building blocks.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -17,7 +17,7 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Shell;
 
-namespace Sofa {
+namespace Lanora {
   // The only strong colours belong to the commands. Everything else is graphite, or frost in the light look.
   public sealed class Room {
     public Color Top, Low, Panel, Raise, Field, Ink, Soft, Line; public bool Dark;
@@ -48,8 +48,8 @@ namespace Sofa {
 
     static FontFamily font, wide;
     static FontFamily Find(string name) { var folder = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "look") + "\\"; return Directory.Exists(folder) ? new FontFamily(new Uri(folder), "./#" + name + ", Segoe UI, Nirmala UI") : new FontFamily("Segoe UI, Nirmala UI"); }
-    public static FontFamily Font { get { return font ?? (font = Find("Sofa Anek")); } }
-    public static FontFamily Wide { get { return wide ?? (wide = Find("Sofa Wide")); } }
+    public static FontFamily Font { get { return font ?? (font = Find("Lanora Anek")); } }
+    public static FontFamily Wide { get { return wide ?? (wide = Find("Lanora Wide")); } }
 
     // ---- Building blocks
     public static TextBlock T(string text, double size = 15, Color? color = null, bool bold = false, bool wrap = false) {
@@ -218,11 +218,11 @@ namespace Sofa {
   }
 
   // Our own window look: rounded, no title bar, moves by dragging.
-  public class SofaWindow : Window {
+  public class LanoraWindow : Window {
     protected readonly bool Quiet; // never takes the keyboard away from the app the person is using
-    public SofaWindow(bool resizable, bool quiet) {
+    public LanoraWindow(bool resizable, bool quiet) {
       Quiet = quiet;
-      WindowStyle = WindowStyle.None; ResizeMode = resizable ? ResizeMode.CanResize : ResizeMode.NoResize; UseLayoutRounding = true; SnapsToDevicePixels = true; FontFamily = Ui.Font; Title = "Sofa";
+      WindowStyle = WindowStyle.None; ResizeMode = resizable ? ResizeMode.CanResize : ResizeMode.NoResize; UseLayoutRounding = true; SnapsToDevicePixels = true; FontFamily = Ui.Font; Title = "Lanora";
       TextOptions.SetTextFormattingMode(this, TextFormattingMode.Ideal);
       WindowChrome.SetWindowChrome(this, new WindowChrome { CaptionHeight = 0, CornerRadius = new CornerRadius(0), GlassFrameThickness = new Thickness(0, 0, 0, 1), ResizeBorderThickness = new Thickness(resizable ? 6 : 0), UseAeroCaptionButtons = false });
       SourceInitialized += (s, e) => {

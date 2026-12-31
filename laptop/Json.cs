@@ -5,7 +5,7 @@ using System.Globalization;
 using System.Linq;
 using System.Web.Script.Serialization;
 
-namespace Sofa {
+namespace Lanora {
   // A small, forgiving JSON object: missing or wrong values read as empty instead of crashing.
   public sealed class J : Dictionary<string, object> {
     public J() { }

@@ -43,5 +43,5 @@ class Sound {
   }
   SoundCallback cb_; void* user_; std::atomic<bool> stop_{false}; std::thread thread_;
 };
-SOFA void* __stdcall SofaSoundStart(SoundCallback callback, void* user) { return new Sound(callback, user); }
-SOFA void __stdcall SofaSoundStop(void* sound) { delete (Sound*)sound; }
+LANORA void* __stdcall LanoraSoundStart(SoundCallback callback, void* user) { return new Sound(callback, user); }
+LANORA void __stdcall LanoraSoundStop(void* sound) { delete (Sound*)sound; }

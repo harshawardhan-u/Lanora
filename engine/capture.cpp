@@ -403,7 +403,7 @@ static void ready() {
   std::call_once(once, [] { MFStartup(MF_VERSION, MFSTARTUP_LITE); });
 }
 
-SOFA void* __stdcall SofaCaptureStart(int monitor, int maxWidth, int fps, int bitrate, VideoCallback callback, void* user, CaptureInfo* info) {
+LANORA void* __stdcall LanoraCaptureStart(int monitor, int maxWidth, int fps, int bitrate, VideoCallback callback, void* user, CaptureInfo* info) {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   ready();
   auto capture = new Capture();
@@ -411,10 +411,10 @@ SOFA void* __stdcall SofaCaptureStart(int monitor, int maxWidth, int fps, int bi
   delete capture;
   return nullptr;
 }
-SOFA void __stdcall SofaCaptureFeed(void* c, const uint8_t* bgra) { if (c) ((Capture*)c)->feed(bgra); }
-SOFA void __stdcall SofaCaptureKeyframe(void* c) { if (c) ((Capture*)c)->keyframe(); }
-SOFA void __stdcall SofaCaptureBitrate(void* c, int bitrate) { if (c) ((Capture*)c)->bitrate(bitrate); }
-SOFA void __stdcall SofaCaptureStop(void* c) { delete (Capture*)c; }
+LANORA void __stdcall LanoraCaptureFeed(void* c, const uint8_t* bgra) { if (c) ((Capture*)c)->feed(bgra); }
+LANORA void __stdcall LanoraCaptureKeyframe(void* c) { if (c) ((Capture*)c)->keyframe(); }
+LANORA void __stdcall LanoraCaptureBitrate(void* c, int bitrate) { if (c) ((Capture*)c)->bitrate(bitrate); }
+LANORA void __stdcall LanoraCaptureStop(void* c) { delete (Capture*)c; }
 
 // ---- Decoder, for showing a phone on the laptop ------------------------------------
 class Decoder {
@@ -485,7 +485,7 @@ class Decoder {
   ComPtr<IMFTransform> mft_; std::vector<uint8_t> bgra_; int w_ = 0, h_ = 0, stride_ = 0, rows_ = 0; PictureCallback cb_ = nullptr; void* user_ = nullptr;
 };
 
-SOFA void* __stdcall SofaDecoderStart(PictureCallback callback, void* user) {
+LANORA void* __stdcall LanoraDecoderStart(PictureCallback callback, void* user) {
   CoInitializeEx(nullptr, COINIT_MULTITHREADED);
   ready();
   auto d = new Decoder();
@@ -493,5 +493,5 @@ SOFA void* __stdcall SofaDecoderStart(PictureCallback callback, void* user) {
   delete d;
   return nullptr;
 }
-SOFA int __stdcall SofaDecoderPush(void* d, const uint8_t* data, int size, int64_t timeUs) { return d ? ((Decoder*)d)->push(data, size, timeUs) : 0; }
-SOFA void __stdcall SofaDecoderStop(void* d) { delete (Decoder*)d; }
+LANORA int __stdcall LanoraDecoderPush(void* d, const uint8_t* data, int size, int64_t timeUs) { return d ? ((Decoder*)d)->push(data, size, timeUs) : 0; }
+LANORA void __stdcall LanoraDecoderStop(void* d) { delete (Decoder*)d; }

@@ -28,19 +28,19 @@ static void wait(int ms) { for (int64_t end = us() + ms * 1000LL; us() < end; Sl
 int wmain(int argc, wchar_t** argv) {
   SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
   int seconds = argc > 2 ? _wtoi(argv[2]) : 3; CaptureInfo info = {}; int64_t t0 = us();
-  WNDCLASSW wc = {}; wc.lpfnWndProc = paintCard; wc.lpszClassName = L"SofaTestCard"; RegisterClassW(&wc);
+  WNDCLASSW wc = {}; wc.lpfnWndProc = paintCard; wc.lpszClassName = L"LanoraTestCard"; RegisterClassW(&wc);
   HWND w = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, wc.lpszClassName, L"", WS_POPUP, CARD_X, CARD_Y, 240, 120, nullptr, nullptr, nullptr, nullptr);
   ShowWindow(w, SW_SHOWNOACTIVATE); wait(100); t0 = us();
-  void* c = SofaCaptureStart(0, 1920, 60, 12000000, onVideo, nullptr, &info);
+  void* c = LanoraCaptureStart(0, 1920, 60, 12000000, onVideo, nullptr, &info);
   if (!c) { puts("capture failed"); return 1; }
   printf("%dx%d of %dx%d, hardware=%d, %ls, ready in %lld ms\n", info.width, info.height, info.screenWidth, info.screenHeight, info.hardware, info.encoder, (us() - t0) / 1000);
-  wait(seconds * 500); SofaCaptureKeyframe(c); wait(seconds * 500); SofaCaptureStop(c); DestroyWindow(w);
+  wait(seconds * 500); LanoraCaptureKeyframe(c); wait(seconds * 500); LanoraCaptureStop(c); DestroyWindow(w);
   double sum = 0; int64_t worst = 0; for (auto l : late) { sum += l; worst = max(worst, l); }
   printf("%zu frames in %d s, %d full pictures, %.0f KB, encode delay average %.1f ms, worst %.1f ms\n", frames.size(), seconds, keys.load(), bytes / 1024.0, late.empty() ? 0 : sum / late.size() / 1000, worst / 1000.0);
-  void* d = SofaDecoderStart(onPicture, nullptr); t0 = us();
-  for (size_t i = 0; i < frames.size(); i++) SofaDecoderPush(d, frames[i].data(), (int)frames[i].size(), i * 16667);
+  void* d = LanoraDecoderStart(onPicture, nullptr); t0 = us();
+  for (size_t i = 0; i < frames.size(); i++) LanoraDecoderPush(d, frames[i].data(), (int)frames[i].size(), i * 16667);
   printf("played back %d pictures at %dx%d, %.1f ms each\n", pictures, pw, ph, pictures ? (us() - t0) / 1000.0 / pictures : 0);
-  SofaDecoderStop(d);
+  LanoraDecoderStop(d);
   // Read the test card back out of the video.
   int bad = 0;
   if (pictures) {

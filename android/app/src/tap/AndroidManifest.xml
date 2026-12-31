@@ -2,7 +2,7 @@
 <!-- Only in the "tap" version: lets the laptop click on this phone. Play Protect blocks downloads that contain this, so the normal app leaves it out. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
-        <service android:name="app.sofa.mirror.Hands" android:exported="true" android:label="@string/hands_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+        <service android:name="app.lanora.mirror.Hands" android:exported="true" android:label="@string/hands_name" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/hands" />
         </service>

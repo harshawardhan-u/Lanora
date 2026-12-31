@@ -26,10 +26,10 @@ def app(size):
     if not small: d.rounded_rectangle((S*.008,S*.008,S*.992,S*.992),S*.228,outline=(255,255,255,46),width=max(1,int(S*.011)))
     return out.resize((size,size),Image.LANCZOS)
 if __name__=='__main__':
-    big=[app(s) for s in(256,128,64,48,32,24,20,16)]; big[0].save('laptop/assets/sofa.ico',append_images=big[1:],sizes=[(b.width,b.height) for b in big]); big[0].save('build/icon.png')
+    big=[app(s) for s in(256,128,64,48,32,24,20,16)]; big[0].save('laptop/assets/lanora.ico',append_images=big[1:],sizes=[(b.width,b.height) for b in big]); big[0].save('build/icon.png')
     r='android/app/src/main/res/drawable-nodpi/'; os.makedirs(r,exist_ok=True)
     S=864; im=field(S,S,(S*.43,S*.40),S/11.0,S*.27); pointer(im,S*.515,S*.515,S*.0185); im.resize((432,432),Image.LANCZOS).save(r+'icon.png')
-    W,H=1280,720; im=field(W,H,(W*.25,H*.42),H/9.0,H*.42); pointer(im,W*.30,H*.53,H*.021); ImageDraw.Draw(im).text((W*.46,H*.5),'Sofa',font=ImageFont.truetype('laptop/assets/SofaAnek-Wide.ttf',190),fill=INK,anchor='lm'); im.resize((640,360),Image.LANCZOS).save(r+'banner.png')
+    W,H=1280,720; im=field(W,H,(W*.25,H*.42),H/9.0,H*.42); pointer(im,W*.30,H*.53,H*.021); ImageDraw.Draw(im).text((W*.46,H*.5),'Lanora',font=ImageFont.truetype('laptop/assets/LanoraAnek-Wide.ttf',190),fill=INK,anchor='lm'); im.resize((640,360),Image.LANCZOS).save(r+'banner.png')
     sheet=Image.new('RGB',(900,300),(120,125,135)); x=10
     for b in big: sheet.paste(b,(x,20),b); x+=b.width+14
     sheet.save('build/icons.png'); Image.open(r+'banner.png').save('build/banner.png')

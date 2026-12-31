@@ -8,12 +8,12 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   static class RecordTest {
     static int failed;
     static void Is(bool ok, string what) { Console.WriteLine((ok ? "  ok   " : "  FAIL ") + what); if (!ok) failed++; }
 
-    // Clicks that look like a person's, so without Sofa's own mark.
+    // Clicks that look like a person's, so without Lanora's own mark.
     static void Person(int flags, int x = 0, int y = 0) {
       int left = Win.GetSystemMetrics(76), top = Win.GetSystemMetrics(77), w = Win.GetSystemMetrics(78), h = Win.GetSystemMetrics(79);
       var i = new INPUT { Type = 0, Data = new INPUTUNION { Mouse = new MOUSEINPUT { X = (int)((x - left) * 65535.0 / (w - 1)), Y = (int)((y - top) * 65535.0 / (h - 1)), Flags = flags } } };
@@ -38,7 +38,7 @@ namespace Sofa {
     static HashSet<IntPtr> Explorers() { var set = new HashSet<IntPtr>(); Win.EnumWindows((h, l) => { if (Win.IsWindowVisible(h) && Win.Class(h) == "CabinetWClass") set.Add(h); return true; }, IntPtr.Zero); return set; }
     static IntPtr WaitNew(HashSet<IntPtr> before, int ms = 8000) { for (int t = 0; t < ms; t += 50) { var n = Explorers().Except(before).FirstOrDefault(); if (n != IntPtr.Zero) return n; Thread.Sleep(50); } return IntPtr.Zero; }
 
-    // ---- The same thing with the finished app: its own buttons, its own windows. Only Sofa's window is ever photographed.
+    // ---- The same thing with the finished app: its own buttons, its own windows. Only Lanora's window is ever photographed.
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, int flags);
     [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h, out int affinity);
     static void Shot(IntPtr h, string file) { RECT r; Win.GetWindowRect(h, out r); using (var b = new System.Drawing.Bitmap(r.Right - r.Left, r.Bottom - r.Top)) { using (var g = System.Drawing.Graphics.FromImage(b)) { var dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); } b.Save(file); } }
@@ -47,12 +47,12 @@ namespace Sofa {
       for (int t = 0; t < ms && found == IntPtr.Zero; t += 50) { Win.EnumWindows((h, l) => { if (Win.IsWindowVisible(h) && Win.ProcessOf(h) == process && Win.Text(h) == title) { found = h; return false; } return true; }, IntPtr.Zero); if (found == IntPtr.Zero) Thread.Sleep(50); }
       return found;
     }
-    static bool Has(IntPtr w, string name, int kind, int ms = 4000) { ElementInfo e; for (int t = 0; t < ms; t += 100) { var want = new ElementInfo { Name = name, Kind = kind }; if (Engine.SofaFindElement(w.ToInt64(), ref want, .5, .5, out e) == 1) return true; Thread.Sleep(100); } return false; }
-    // Lifts Sofa's own test window above the others. Nothing else is moved.
+    static bool Has(IntPtr w, string name, int kind, int ms = 4000) { ElementInfo e; for (int t = 0; t < ms; t += 100) { var want = new ElementInfo { Name = name, Kind = kind }; if (Engine.LanoraFindElement(w.ToInt64(), ref want, .5, .5, out e) == 1) return true; Thread.Sleep(100); } return false; }
+    // Lifts Lanora's own test window above the others. Nothing else is moved.
     static void Lift(IntPtr w) { foreach (var where in new[] { -1, -2 }) Win.SetWindowPos(w, new IntPtr(where), 0, 0, 0, 0, 0x0013); Thread.Sleep(150); }
     static void Press(IntPtr w, string button) {
       ElementInfo e = new ElementInfo(); bool got = false;
-      for (int t = 0; t < 4000 && !got; t += 100) { var want = new ElementInfo { Name = button, Kind = 50000 }; got = Engine.SofaFindElement(w.ToInt64(), ref want, .5, .5, out e) == 1; if (!got) Thread.Sleep(100); }
+      for (int t = 0; t < 4000 && !got; t += 100) { var want = new ElementInfo { Name = button, Kind = 50000 }; got = Engine.LanoraFindElement(w.ToInt64(), ref want, .5, .5, out e) == 1; if (!got) Thread.Sleep(100); }
       Is(got, "button “" + button + "”"); if (!got) throw new Exception("stopping here");
       if (!Win.Belongs(Win.RootAt(e.CenterX, e.CenterY), w)) Lift(w);
       for (int t = 0; t < 3000 && !Win.Belongs(Win.RootAt(e.CenterX, e.CenterY), w); t += 100) { RECT mr; Win.GetWindowRect(w, out mr); Person(0x0001 | 0x8000 | 0x4000, (mr.Left + mr.Right) / 2 + t / 50, mr.Top + 60); Thread.Sleep(100); if (t % 1000 == 900) Lift(w); } // a preview of the taskbar closes by itself
@@ -60,16 +60,16 @@ namespace Sofa {
     }
     static int WholeApp(string exe, string pictures) {
       var data = Path.Combine(pictures, "data-app"); if (Directory.Exists(data)) Directory.Delete(data, true); Directory.CreateDirectory(pictures);
-      POINT home; Win.GetCursorPos(out home); var before = Explorers(); var p = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }; p.EnvironmentVariables["SOFA_DATA"] = data; p.EnvironmentVariables["SOFA_ONLY_HERE"] = "1";
+      POINT home; Win.GetCursorPos(out home); var before = Explorers(); var p = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }; p.EnvironmentVariables["LANORA_DATA"] = data; p.EnvironmentVariables["LANORA_ONLY_HERE"] = "1";
       var clock = System.Diagnostics.Stopwatch.StartNew(); var app = System.Diagnostics.Process.Start(p);
       try {
-        var main = WindowOf(app.Id, "Sofa"); Is(main != IntPtr.Zero, "Sofa opens in " + clock.ElapsedMilliseconds + " ms"); Thread.Sleep(1500); Shot(main, Path.Combine(pictures, "app1.png"));
+        var main = WindowOf(app.Id, "Lanora"); Is(main != IntPtr.Zero, "Lanora opens in " + clock.ElapsedMilliseconds + " ms"); Thread.Sleep(1500); Shot(main, Path.Combine(pictures, "app1.png"));
         Press(main, "Record a command");
-        var rec = WindowOf(app.Id, "Sofa is recording"); Is(rec != IntPtr.Zero, "the floating window is there"); if (rec == IntPtr.Zero) { Shot(main, Path.Combine(pictures, "app-stuck.png")); throw new Exception("stopping here"); } int hidden; GetWindowDisplayAffinity(rec, out hidden); Is(hidden == 0x11, "and phones never see it"); Is(Win.IsIconic(main), "the big window steps aside");
+        var rec = WindowOf(app.Id, "Lanora is recording"); Is(rec != IntPtr.Zero, "the floating window is there"); if (rec == IntPtr.Zero) { Shot(main, Path.Combine(pictures, "app-stuck.png")); throw new Exception("stopping here"); } int hidden; GetWindowDisplayAffinity(rec, out hidden); Is(hidden == 0x11, "and phones never see it"); Is(Win.IsIconic(main), "the big window steps aside");
         Search("FILE EXPLORER"); var w = WaitNew(before); Is(w != IntPtr.Zero, "File Explorer opened"); if (w == IntPtr.Zero) return 1; Thread.Sleep(1200); Win.SetWindowPos(w, IntPtr.Zero, 700, 40, 800, 900, 0x0014); Thread.Sleep(500);
         var ahead = Win.GetForegroundWindow(); Console.WriteLine("       in front now: " + (ahead == w ? "File Explorer" : Win.Class(ahead) + " of " + Path.GetFileName(Win.Exe(Win.ProcessOf(ahead)))));
         Is(Has(rec, "1 step", 50020), "the map shows the first step at once");
-        foreach (var n in new[] { "Downloads", "Downloads (pinned)" }) { ElementInfo d; var want = new ElementInfo { Name = n, Kind = 50024 }; if (Engine.SofaFindElement(w.ToInt64(), ref want, .1, .4, out d) == 1) { PersonClick(w, d.CenterX, d.CenterY); break; } }
+        foreach (var n in new[] { "Downloads", "Downloads (pinned)" }) { ElementInfo d; var want = new ElementInfo { Name = n, Kind = 50024 }; if (Engine.LanoraFindElement(w.ToInt64(), ref want, .1, .4, out d) == 1) { PersonClick(w, d.CenterX, d.CenterY); break; } }
         Is(Has(rec, "2 steps", 50020), "and the second one");
         Press(rec, "I’m done"); Thread.Sleep(900); Shot(main, Path.Combine(pictures, "app2.png"));
         Win.PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero);
@@ -105,10 +105,10 @@ namespace Sofa {
     // The live picture must follow every new window, and the little bar must never be in the way.
     static int Bar(string exe, string pictures, string adbPath) {
       adb = adbPath; var data = Path.Combine(pictures, "data-bar"); if (Directory.Exists(data)) Directory.Delete(data, true); Directory.CreateDirectory(pictures); System.Windows.Forms.Form card = null; System.Windows.Forms.Control stage = null;
-      POINT home; Win.GetCursorPos(out home); var p = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }; p.EnvironmentVariables["SOFA_DATA"] = data; p.EnvironmentVariables["SOFA_ONLY_HERE"] = "1"; var app = System.Diagnostics.Process.Start(p);
+      POINT home; Win.GetCursorPos(out home); var p = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }; p.EnvironmentVariables["LANORA_DATA"] = data; p.EnvironmentVariables["LANORA_ONLY_HERE"] = "1"; var app = System.Diagnostics.Process.Start(p);
       try {
-        var main = WindowOf(app.Id, "Sofa"); Pair(app.Id, main, exe); Win.ShowWindow(main, 6);
-        PhonePress("Control laptop"); var bar = WindowOf(app.Id, "Sofa bar"); Is(bar != IntPtr.Zero, "the bar with Stop is there"); int hidden; GetWindowDisplayAffinity(bar, out hidden); Is(hidden == 0x11, "somebody who only watches does not see it");
+        var main = WindowOf(app.Id, "Lanora"); Pair(app.Id, main, exe); Win.ShowWindow(main, 6);
+        PhonePress("Control laptop"); var bar = WindowOf(app.Id, "Lanora bar"); Is(bar != IntPtr.Zero, "the bar with Stop is there"); int hidden; GetWindowDisplayAffinity(bar, out hidden); Is(hidden == 0x11, "somebody who only watches does not see it");
         PhonePress("Following the action. Press to see everything"); var see = Spot("Laptop screen"); var pad = Spot("Mouse pad"); Adb("shell input swipe " + (pad.Left + 200) + " " + (pad.Top + 200) + " " + (pad.Left + 260) + " " + (pad.Top + 230) + " 200"); Thread.Sleep(500); GetWindowDisplayAffinity(bar, out hidden); Is(hidden == 0, "a phone that holds the mouse can see it"); RECT wide, r; Win.GetWindowRect(bar, out wide); int sw = Win.GetSystemMetrics(0), sh = Win.GetSystemMetrics(1);
 
         // New windows, one after the other, like opening Edge over Chrome
@@ -131,7 +131,7 @@ namespace Sofa {
         RECT moved; Win.GetWindowRect(bar, out moved); Is(r.Left - moved.Left > 30 && Math.Abs(moved.Left + 14 - at.X) < 4 && Math.Abs((moved.Top + moved.Bottom) / 2 - at.Y) < 4, "the phone can drag it away, right under the pointer: " + r.Left + "," + r.Top + " → " + moved.Left + "," + moved.Top);
         // Dragged on the laptop
         over(moved.Left + 14, (moved.Top + moved.Bottom) / 2); int gx = moved.Left + 14, gy = (moved.Top + moved.Bottom) / 2; Person(2); for (int k = 1; k <= 10; k++) { Person(0x0001 | 0x8000 | 0x4000, gx - 12 * k, gy - 10 * k); Thread.Sleep(15); } Person(4); Thread.Sleep(400);
-        RECT last; Win.GetWindowRect(bar, out last); Is(Math.Abs(moved.Left - last.Left - 120) < 6 && Math.Abs(moved.Top - last.Top - 100) < 6, "and so can the mouse: " + moved.Left + "," + moved.Top + " → " + last.Left + "," + last.Top); Thread.Sleep(300); Is(File.ReadAllText(Path.Combine(data, "sofa.json")).Contains("\"bar\""), "the place is remembered");
+        RECT last; Win.GetWindowRect(bar, out last); Is(Math.Abs(moved.Left - last.Left - 120) < 6 && Math.Abs(moved.Top - last.Top - 100) < 6, "and so can the mouse: " + moved.Left + "," + moved.Top + " → " + last.Left + "," + last.Top); Thread.Sleep(300); Is(File.ReadAllText(Path.Combine(data, "lanora.json")).Contains("\"bar\""), "the place is remembered");
         over(last.Right - 20, (last.Top + last.Bottom) / 2); Adb("shell input swipe " + px + " " + py + " " + (px + 5) + " " + (py + 4) + " 90"); Is(PhoneHas("Mouse pad, keys and live screen", 8), "pressing its Stop from the phone ends it"); Thread.Sleep(300); Is(!Win.IsWindowVisible(bar), "and the bar goes away");
         PhonePress("Control laptop"); Thread.Sleep(2500); Win.GetWindowRect(bar, out r); Is(Win.IsWindowVisible(bar) && Math.Abs((r.Top + r.Bottom) / 2 - (last.Top + last.Bottom) / 2) < 30, "next time it is where it was left");
       } catch (Exception e) { Is(false, e.Message); } finally {
@@ -159,33 +159,33 @@ namespace Sofa {
 
     static void Pair(int process, IntPtr main, string exe) {
         RECT mr; Win.GetWindowRect(main, out mr); Person(0x0001 | 0x8000 | 0x4000, (mr.Left + mr.Right) / 2, mr.Top + 60); // away from the taskbar, whose previews would cover the buttons
-        Thread.Sleep(1200); Adb("reverse tcp:47470 tcp:47480"); Adb("shell pm clear app.sofa"); Adb("shell am start -n app.sofa/.MainActivity");
+        Thread.Sleep(1200); Adb("reverse tcp:47470 tcp:47480"); Adb("shell pm clear app.lanora"); Adb("shell am start -n app.lanora/.MainActivity");
         Press(main, "Add your phone or TV"); var add = WindowOf(process, "Add a phone or TV"); Is(add != IntPtr.Zero, "the Add window opens");
-        using (var web = new System.Net.WebClient()) Is(web.DownloadData("http://127.0.0.1:47482/sofa.apk").Length == new FileInfo(Path.Combine(Path.GetDirectoryName(exe), "Sofa.apk")).Length, "the phone app can be downloaded from the laptop");
+        using (var web = new System.Net.WebClient()) Is(web.DownloadData("http://127.0.0.1:47482/sofa.apk").Length == new FileInfo(Path.Combine(Path.GetDirectoryName(exe), "Lanora.apk")).Length, "the phone app can be downloaded from the laptop");
         PhonePress("It’s not in the list"); PhonePress("Address, like 192.168.0.6"); Adb("shell input text 127.0.0.1"); Adb("shell input keyevent 66"); Thread.Sleep(1500);
         var number = System.Text.RegularExpressions.Regex.Match(OnPhone(), "text=\"(\\d{3} \\d{3})\"").Groups[1].Value; Is(number.Length == 7 && Has(add, number, 50020), "both show the same number");
         PhonePress("Yes, the same"); Press(add, "Yes, the same number"); Thread.Sleep(800); Press(add, "Good");
     }
     static int Everything(string exe, string pictures, string adbPath) {
       adb = adbPath; var data = Path.Combine(pictures, "data-app"); if (!File.Exists(Path.Combine(data, "problems.log")) && !Directory.Exists(data)) throw new Exception("run the app test first, it records the command"); // uses the command recorded there
-      POINT home; Win.GetCursorPos(out home); var before = Explorers(); var p = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }; p.EnvironmentVariables["SOFA_DATA"] = data; p.EnvironmentVariables["SOFA_ONLY_HERE"] = "1"; var app = System.Diagnostics.Process.Start(p);
+      POINT home; Win.GetCursorPos(out home); var before = Explorers(); var p = new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = false }; p.EnvironmentVariables["LANORA_DATA"] = data; p.EnvironmentVariables["LANORA_ONLY_HERE"] = "1"; var app = System.Diagnostics.Process.Start(p);
       try {
-        var main = WindowOf(app.Id, "Sofa"); Pair(app.Id, main, exe); Is(PhoneHas("Open Downloads"), "the command is on the phone");
+        var main = WindowOf(app.Id, "Lanora"); Pair(app.Id, main, exe); Is(PhoneHas("Open Downloads"), "the command is on the phone");
         Win.ShowWindow(main, 6); Thread.Sleep(400);
         PhonePress("Open Downloads"); var w = WaitNew(before, 12000); Is(w != IntPtr.Zero, "pressing it on the phone opens File Explorer on the laptop"); Is(PhoneHas("Done", 6), "the phone says Done"); Is(w != IntPtr.Zero && Win.Text(w).Contains("Downloads"), "Downloads is open");
-        Is(WindowOf(app.Id, "Sofa bar", 100) != IntPtr.Zero, "the laptop shows that a phone is watching"); Adb("shell input keyevent 4"); Thread.Sleep(1500);
+        Is(WindowOf(app.Id, "Lanora bar", 100) != IntPtr.Zero, "the laptop shows that a phone is watching"); Adb("shell input keyevent 4"); Thread.Sleep(1500);
         if (w != IntPtr.Zero) Win.PostMessage(w, 0x0010, IntPtr.Zero, IntPtr.Zero);
 
         // The other way round
-        Adb("shell settings put secure enabled_accessibility_services app.sofa/app.sofa.mirror.Hands"); Adb("shell settings put secure accessibility_enabled 1");
-        System.Diagnostics.Process.Start(exe).WaitForExit(5000); Thread.Sleep(900); Is(!Win.IsIconic(main), "starting Sofa again just brings it back");
+        Adb("shell settings put secure enabled_accessibility_services app.lanora/app.lanora.mirror.Hands"); Adb("shell settings put secure accessibility_enabled 1");
+        System.Diagnostics.Process.Start(exe).WaitForExit(5000); Thread.Sleep(900); Is(!Win.IsIconic(main), "starting Lanora again just brings it back");
         var phoneName = Adb("shell settings get global device_name").Trim(); Press(main, phoneName + ", connected"); Press(main, "See this phone on the laptop"); var ph = WindowOf(app.Id, phoneName); Is(ph != IntPtr.Zero, "the phone window opens");
         PhonePress("Continue"); Thread.Sleep(900); if (PhonePress("ALLOW", false)) Thread.Sleep(900); PhonePress("START"); Thread.Sleep(3000);
-        Shot(ph, Path.Combine(pictures, "app5.png")); bool tap = Adb("shell dumpsys package app.sofa").Contains("mirror.Hands"); Is(Has(ph, "Home", 50000, 600) == tap, tap ? "the phone window has its buttons" : "without the extra version there are no buttons that do nothing");
+        Shot(ph, Path.Combine(pictures, "app5.png")); bool tap = Adb("shell dumpsys package app.lanora").Contains("mirror.Hands"); Is(Has(ph, "Home", 50000, 600) == tap, tap ? "the phone window has its buttons" : "without the extra version there are no buttons that do nothing");
         if (tap) { Press(ph, "Home"); Thread.Sleep(1500); Shot(ph, Path.Combine(pictures, "app6.png")); }
-        if (tap) Is(!Adb("shell dumpsys activity activities").Split('\n').Any(l => l.Contains("topResumedActivity") && l.Contains("app.sofa")), "Home on the laptop's phone window works on the phone");
+        if (tap) Is(!Adb("shell dumpsys activity activities").Split('\n').Any(l => l.Contains("topResumedActivity") && l.Contains("app.lanora")), "Home on the laptop's phone window works on the phone");
         RECT r; Win.GetWindowRect(ph, out r); Win.PostMessage(ph, 0x0010, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(1500);
-        Is(!Adb("shell dumpsys media_projection").Contains("app.sofa"), "closing the window ends it on the phone");
+        Is(!Adb("shell dumpsys media_projection").Contains("app.lanora"), "closing the window ends it on the phone");
       } catch (Exception e) { Is(false, e.Message); } finally {
         foreach (var h in Explorers().Except(before)) if (Win.Text(h).Contains("Downloads")) Win.PostMessage(h, 0x0010, IntPtr.Zero, IntPtr.Zero);
         Input.MoveTo(home.X, home.Y); System.Diagnostics.Process.Start(exe, "--quit"); Is(app.WaitForExit(8000), "it quits cleanly"); if (!app.HasExited) app.Kill();
@@ -197,9 +197,9 @@ namespace Sofa {
     [STAThread] static int Main(string[] args) {
       Console.OutputEncoding = Encoding.UTF8;
       if (!Win.Unlocked()) { Console.WriteLine("The laptop is locked, so this cannot be tested now."); return 2; }
-      int calm = int.Parse(Environment.GetEnvironmentVariable("SOFA_CALM") ?? "2500"), most = int.Parse(Environment.GetEnvironmentVariable("SOFA_PATIENCE") ?? "20000"); for (int i = 0; i < most / 100 && Win.IdleTime() < calm; i++) Thread.Sleep(100);
+      int calm = int.Parse(Environment.GetEnvironmentVariable("LANORA_CALM") ?? "2500"), most = int.Parse(Environment.GetEnvironmentVariable("LANORA_PATIENCE") ?? "20000"); for (int i = 0; i < most / 100 && Win.IdleTime() < calm; i++) Thread.Sleep(100);
       if (Win.IdleTime() < calm) { Console.WriteLine("Someone is using the laptop, so the test waits for another time."); return 2; }
-      Environment.SetEnvironmentVariable("SOFA_ONLY_HERE", "1"); // never touches the Sofa the owner of this laptop has open
+      Environment.SetEnvironmentVariable("LANORA_ONLY_HERE", "1"); // never touches the Lanora the owner of this laptop has open
       if (args.Length == 3 && args[0] == "app") return WholeApp(args[1], args[2]);
       if (args.Length == 4 && args[0] == "bar") return Bar(args[1], args[2], args[3]);
       if (args.Length == 4 && args[0] == "all") return Everything(args[1], args[2], args[3]);
@@ -210,14 +210,14 @@ namespace Sofa {
         var recorder = new Recorder(); recorder.Start();
         // Open File Explorer from the taskbar if it is there, otherwise from Start by typing its name.
         ElementInfo button = new ElementInfo(); bool onBar = false;
-        if (before.Count == 0) foreach (var name in new[] { "File Explorer", "File Explorer pinned" }) { var want = new ElementInfo { Name = name, Kind = 50000 }; if (!onBar) onBar = Engine.SofaFindElement(tray.ToInt64(), ref want, .5, .5, out button) == 1; }
+        if (before.Count == 0) foreach (var name in new[] { "File Explorer", "File Explorer pinned" }) { var want = new ElementInfo { Name = name, Kind = 50000 }; if (!onBar) onBar = Engine.LanoraFindElement(tray.ToInt64(), ref want, .5, .5, out button) == 1; }
         if (onBar) PersonClick(tray, button.CenterX, button.CenterY); else Search("FILE EXPLORER");
         Console.WriteLine("opened from " + (onBar ? "the taskbar" : "Start"));
         var w = WaitNew(before); Is(w != IntPtr.Zero, "File Explorer opened"); if (w == IntPtr.Zero) return 1;
         mine.Add(w); Thread.Sleep(1200);
         Win.SetWindowPos(w, IntPtr.Zero, 1100, 40, 800, 900, 0x0014); Thread.Sleep(500); // beside anything that always stays on top
         ElementInfo downloads; var tree = new ElementInfo { Name = "Downloads", Kind = 50024 }; int got = 0;
-        foreach (var name in new[] { "Downloads", "Downloads (pinned)" }) { tree.Name = name; if (got == 0) got = Engine.SofaFindElement(w.ToInt64(), ref tree, .1, .4, out downloads); else break; if (got == 1) { PersonClick(w, downloads.CenterX, downloads.CenterY); } }
+        foreach (var name in new[] { "Downloads", "Downloads (pinned)" }) { tree.Name = name; if (got == 0) got = Engine.LanoraFindElement(w.ToInt64(), ref tree, .1, .4, out downloads); else break; if (got == 1) { PersonClick(w, downloads.CenterX, downloads.CenterY); } }
         Is(got == 1, "Downloads is in the side list"); Thread.Sleep(1300);
         Is(Win.Text(w).Contains("Downloads"), "it is showing Downloads");
         var steps = recorder.Stop();

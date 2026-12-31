@@ -12,13 +12,13 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Sofa {
+namespace Lanora {
   // Floats at the side while recording and draws the map of what you do.
-  public sealed class RecorderWindow : SofaWindow {
+  public sealed class RecorderWindow : LanoraWindow {
     readonly Recorder recorder; readonly StackPanel list = new StackPanel(); readonly ScrollViewer scroll; readonly TextBlock title; int shown = 0;
     public Action<List<Step>> Finished = delegate { };
     public RecorderWindow(Recorder recorder) : base(false, true) {
-      this.recorder = recorder; Topmost = true; ShowInTaskbar = false; ShowActivated = false; Width = 316; SizeToContent = SizeToContent.Height; Title = "Sofa is recording";
+      this.recorder = recorder; Topmost = true; ShowInTaskbar = false; ShowActivated = false; Width = 316; SizeToContent = SizeToContent.Height; Title = "Lanora is recording";
       HideFromPhone();
       var r = Room.Now; Background = Ui.Br(r.Panel);
       var dot = new Ellipse { Width = 13, Height = 13, Fill = Ui.Br(Ui.Red), VerticalAlignment = VerticalAlignment.Center };
@@ -48,14 +48,14 @@ namespace Sofa {
 
   // Always visible while a phone is watching or a command is running. One press on Stop ends everything.
   // It says what is going on, then shrinks to a small handle. It stays wherever it is dragged, by the mouse or from the phone.
-  public sealed class PillWindow : SofaWindow {
+  public sealed class PillWindow : LanoraWindow {
     readonly Hub hub; readonly ContentControl body = new ContentControl { Focusable = false }; string drawn = ""; bool small;
     readonly DispatcherTimer shrink = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) }; string said = "";
     Point home, now; bool dragging; POINT grabbed; RECT from; // places are parts of the free room: 0,0 is top left and 1,1 is bottom right
     static readonly Room Dark = Room.Graphite; static readonly Color Paper = Dark.Ink; // always dark, so it is easy to spot
     static Button Go(string text, string icon, Action click) { return Ui.Btn(text, icon, click, Paper, Color.FromRgb(0x12, 0x15, 0x1D), 14, 34); }
     public PillWindow(Hub hub) : base(false, true) {
-      this.hub = hub; Topmost = true; ShowInTaskbar = false; ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight; MaxWidth = 620; Background = Ui.Br(Dark.Panel); Title = "Sofa bar"; Cursor = Cursors.SizeAll;
+      this.hub = hub; Topmost = true; ShowInTaskbar = false; ShowActivated = false; SizeToContent = SizeToContent.WidthAndHeight; MaxWidth = 620; Background = Ui.Br(Dark.Panel); Title = "Lanora bar"; Cursor = Cursors.SizeAll;
       HideFromPhone(); Content = body; var kept = hub.Store.Settings.O("bar"); home = now = new Point(Part(kept.N("x", 1)), Part(kept.N("y", 1)));
       SizeChanged += (s, e) => Place(); shrink.Tick += (s, e) => { shrink.Stop(); if (!small) { small = true; drawn = ""; Refresh(); } };
       MouseLeftButtonDown += (s, e) => { if (e.Handled || !CaptureMouse()) return; dragging = true; var down = PointToScreen(e.GetPosition(this)); grabbed = new POINT { X = (int)Math.Round(down.X), Y = (int)Math.Round(down.Y) }; Win.GetWindowRect(Handle, out from); };
@@ -118,32 +118,33 @@ namespace Sofa {
   }
 
   // Adding a phone or TV: get the app, then check one number on both screens.
-  public sealed class AddWindow : SofaWindow {
-    readonly Hub hub; readonly ContentControl body = new ContentControl { Focusable = false }; readonly string address; bool finished;
-    public AddWindow(Hub hub, string address, string download) : base(false, false) {
-      this.hub = hub; this.address = address; Width = 560; Height = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Ui.Br(Room.Now.Panel); Title = "Add a phone or TV"; HideFromPhone();
+  public sealed class AddWindow : LanoraWindow {
+    readonly Hub hub; readonly ContentControl body = new ContentControl { Focusable = false }; readonly string address; bool finished; readonly Func<Way> way; readonly Action<Action<bool>> letIn;
+    public AddWindow(Hub hub, string address, string download, Func<Way> way, Action<Action<bool>> letIn) : base(false, false) {
+      this.hub = hub; this.address = address; this.way = way; this.letIn = letIn; Width = 580; Height = 500; WindowStartupLocation = WindowStartupLocation.CenterOwner; Background = Ui.Br(Room.Now.Panel); Title = "Add a phone or TV"; HideFromPhone();
       var g = new Grid { Background = Brushes.Transparent }; g.MouseLeftButtonDown += (s, e) => Drag(e);
       g.Children.Add(body); g.Children.Add(Ui.IconBtn("x", "Close", Close).Align(HorizontalAlignment.Right, VerticalAlignment.Top).M(0, 16, 16)); Content = g;
       Action<Pairing> pair = p => Dispatcher.BeginInvoke(new Action(() => { if (finished) return; busy = p != null; if (p == null) Waiting(download); else Number(p); })); Action<Device> added = d => Dispatcher.BeginInvoke(new Action(() => Done(d)));
       hub.PairChanged += pair; hub.Added += added;
       Loaded += (s, e) => hub.OpenPairing(); Closed += (s, e) => { hub.PairChanged -= pair; hub.Added -= added; if (!finished) hub.ClosePairing(); };
-      Waiting(download); if (shut) Height += 56;
-      Activated += (s, e) => { if (shut && !finished && !busy && !Win.PublicWifi()) Waiting(download); }; // they changed it: carry on
+      Waiting(download);
+      var look = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) }; look.Tick += (s, e) => { if (shut && !finished && !busy && way() == Way.Open) Waiting(download); }; look.Start(); Closed += (s, e) => look.Stop(); // phones were let in: carry on
     }
     bool busy;
     public void Waiting(string download) {
       var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
       Func<string, string, string, FrameworkElement> step = (n, title, text) => { var s = new Grid(); s.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); s.ColumnDefinitions.Add(new ColumnDefinition()); s.Children.Add(new Border { Width = 32, Height = 32, CornerRadius = new CornerRadius(10), Background = Ui.Br(Ui.Fade(Room.Accent, .16)), BorderBrush = Ui.Br(Ui.Fade(Room.Accent, .5)), BorderThickness = new Thickness(1), VerticalAlignment = VerticalAlignment.Top, Child = Ui.H(n, 14, Room.Accent).Align(HorizontalAlignment.Center) }); s.Children.Add(Ui.Col(1, Ui.T(title, 16.5, null, true, true), Ui.T(text, 14.5, Room.Now.Soft, false, true)).M(13, 3).At(1)); return s; };
-      g.Children.Add(Ui.Col(20, download != null ? step("1", "Get the app", "Scan the code with your phone’s camera. Already have it? Skip this.") : null, step(download != null ? "2" : "1", "Open Sofa on the phone or TV", "On the same Wi-Fi as this laptop. Is this your second laptop? Press the laptop’s name at the top."), step(download != null ? "3" : "2", "Choose this laptop", "It is called “" + hub.Name + "”. If it doesn’t show up, type " + address + ".")));
-      if (download != null) { var qr = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(16), Padding = new Thickness(14), Width = 186, Height = 186, VerticalAlignment = VerticalAlignment.Top, Child = new Image { Source = Qr.Picture(download), Stretch = Stretch.Uniform } }; RenderOptions.SetBitmapScalingMode(((Image)qr.Child), BitmapScalingMode.NearestNeighbor); AutomationProperties.SetName(qr, "Code to download the app: " + download); g.Children.Add(qr.M(24).At(1)); }
+      g.Children.Add(Ui.Col(20, download != null ? step("1", "Scan this with your phone", "With its normal camera. Lanora opens and connects. If the phone doesn’t have it yet, it downloads first.") : step("1", "Open Lanora on the phone or TV", "It finds this laptop by itself. It must be on the same Wi-Fi."), step("2", "Say yes on both", "Both screens show the same number."),
+        step("?", download != null ? "No camera, or a TV?" : "It doesn’t show up?", download != null ? "On the phone, just open Lanora. On a TV, type this in the Downloader app: " + address + ":" + Gift.Port + "/tv" : "Type " + address + " there.")));
+      if (download != null) { var qr = new Border { Background = Brushes.White, CornerRadius = new CornerRadius(16), Padding = new Thickness(14), Width = 186, Height = 186, VerticalAlignment = VerticalAlignment.Top, Child = new Image { Source = Qr.Picture(download), Stretch = Stretch.Uniform } }; RenderOptions.SetBitmapScalingMode(((Image)qr.Child), BitmapScalingMode.NearestNeighbor); AutomationProperties.SetName(qr, "Code for your phone: " + download); g.Children.Add(qr.M(24).At(1)); }
       body.Content = Ui.Col(26, Ui.H("Add a phone or TV", 22), g, new Border { Background = Ui.Br(Room.Now.Field), BorderBrush = Ui.Br(Room.Now.Line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14), Padding = new Thickness(16, 11, 16, 12), Child = Wait() }).M(34, 28, 34, 0);
     }
-    bool shut; // Windows calls this Wi-Fi public
+    bool shut; // Windows keeps phones out
     FrameworkElement Wait() {
-      shut = Win.PublicWifi(); if (!shut) return Ui.Row(11, Ui.Icon("wifi", 19, Room.Now.Soft), Ui.T("Waiting for a phone or TV…", 15, Room.Now.Soft));
-      var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-      g.Children.Add(Ui.Col(0, Ui.T("Windows calls this Wi-Fi “Public”", 15, null, true), Ui.T("So it may keep your phone out. At home, open your Wi-Fi’s properties and choose “Private network”.", 13.5, Room.Now.Soft, false, true)));
-      g.Children.Add(Ui.Btn("Open", null, () => { try { System.Diagnostics.Process.Start("ms-settings:network-wifi"); } catch (Exception) { } }, null, null, 14, 36).M(14).At(1)); return g;
+      shut = way() != Way.Open; if (!shut) return Ui.Row(11, Ui.Icon("wifi", 19, Room.Now.Soft), Ui.T("Waiting for a phone or TV…", 15, Room.Now.Soft));
+      var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); bool all = way() == Way.Shut;
+      g.Children.Add(Ui.Col(0, Ui.T("Windows keeps phones out", 15, Ui.Red, true), Ui.T(all ? "It is set to block everything. Switch that off in its firewall settings." : "Press Fix, and then Yes when Windows asks.", 13.5, Room.Now.Soft, false, true)));
+      g.Children.Add(Ui.Strong(all ? "Open" : "Fix", null, () => { if (all) { try { System.Diagnostics.Process.Start("firewall.cpl"); } catch (Exception) { } } else letIn(ok => { }); }, 14, 36).M(14).At(1)); return g;
     }
     static FrameworkElement Big(string number) { var g = new TileShape { Color = Room.Accent, Radius = 22, Margin = new Thickness(0, 10, 0, 6) }; g.Children.Add(Ui.H(number, 58).Align(HorizontalAlignment.Center).M(52, 22, 52, 20)); return g.Align(HorizontalAlignment.Center); }
     public void Number(Pairing p) {
@@ -160,7 +161,7 @@ namespace Sofa {
   }
 
   // The phone's screen on the laptop. Clicks and typing go to the phone.
-  public sealed class PhoneWindow : SofaWindow {
+  public sealed class PhoneWindow : LanoraWindow {
     readonly Hub hub; readonly Device device; readonly Image picture = new Image { Stretch = Stretch.Uniform }; readonly ContentControl note = new ContentControl { Focusable = false }; readonly Border screen; readonly Grid bar; readonly Panel keys;
     WriteableBitmap bitmap; IntPtr decoder; PictureCallback onPicture; readonly object gate = new object(); bool live, down; double ratio = 0; int drawing;
     public PhoneWindow(Hub hub, Device device) : base(true, false) {
@@ -180,9 +181,9 @@ namespace Sofa {
       TextInput += (s, e) => { if (e.Text.Length > 0 && !char.IsControl(e.Text[0])) Send(new J("type").With("v", e.Text)); };
       PreviewKeyDown += (s, e) => { string k = e.Key == Key.Back ? "backspace" : e.Key == Key.Enter ? "enter" : e.Key == Key.Escape ? "back" : null; if (k == "back") Send(new J("nav").With("k", k)); else if (k != null) Send(new J("press").With("v", k)); if (k != null) e.Handled = true; };
       hub.Picture += OnVideo; hub.FromPhone += OnNews;
-      onPicture = Paint; decoder = Engine.SofaDecoderStart(onPicture, IntPtr.Zero);
-      Loaded += (s, e) => { if (!hub.Send(device.Id, new J("mirror").With("on", true).With("from", hub.Name))) Note("phone", "Open Sofa on " + device.Name, "Then try again."); };
-      Closed += (s, e) => { hub.Picture -= OnVideo; hub.FromPhone -= OnNews; hub.Send(device.Id, new J("mirror").With("on", false)); lock (gate) { Engine.SofaDecoderStop(decoder); decoder = IntPtr.Zero; } };
+      onPicture = Paint; decoder = Engine.LanoraDecoderStart(onPicture, IntPtr.Zero);
+      Loaded += (s, e) => { if (!hub.Send(device.Id, new J("mirror").With("on", true).With("from", hub.Name))) Note("phone", "Open Lanora on " + device.Name, "Then try again."); };
+      Closed += (s, e) => { hub.Picture -= OnVideo; hub.FromPhone -= OnNews; hub.Send(device.Id, new J("mirror").With("on", false)); lock (gate) { Engine.LanoraDecoderStop(decoder); decoder = IntPtr.Zero; } };
       Note("phone", "Look at your phone", "It asks whether this laptop may see its screen. Nothing is shown until you say yes there.");
     }
     void Send(J j) { hub.Send(device.Id, j); }
@@ -201,8 +202,8 @@ namespace Sofa {
         else if (m.S("say") == "nohands") Hands(false, m.B("can"));
       }));
     }
-    void Hands(bool on, bool can = true) { bar.Children.Clear(); if (on) bar.Children.Add(keys); else bar.Children.Add(Centered(Ui.T(can ? "You can watch. To click too, switch on “Sofa” under Accessibility on the phone." : "You can watch here. This version of the phone app cannot be clicked.", 13.5, Room.Graphite.Soft, false, true)).M(16, 0, 16)); }
-    void OnVideo(Device d, byte[] data, bool key, long time) { if (d.Id != device.Id) return; lock (gate) if (decoder != IntPtr.Zero) Engine.SofaDecoderPush(decoder, data, data.Length, time); }
+    void Hands(bool on, bool can = true) { bar.Children.Clear(); if (on) bar.Children.Add(keys); else bar.Children.Add(Centered(Ui.T(can ? "You can watch. To click too, switch on “Lanora” under Accessibility on the phone." : "You can watch here. This version of the phone app cannot be clicked.", 13.5, Room.Graphite.Soft, false, true)).M(16, 0, 16)); }
+    void OnVideo(Device d, byte[] data, bool key, long time) { if (d.Id != device.Id) return; lock (gate) if (decoder != IntPtr.Zero) Engine.LanoraDecoderPush(decoder, data, data.Length, time); }
     void Paint(IntPtr user, IntPtr bgra, int w, int h, int stride) {
       if (System.Threading.Interlocked.CompareExchange(ref drawing, 1, 0) != 0) return; // still showing the last one: skip, never queue
       var copy = new byte[stride * h]; System.Runtime.InteropServices.Marshal.Copy(bgra, copy, 0, copy.Length);

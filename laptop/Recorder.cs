@@ -10,7 +10,7 @@ using System.Text;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace Sofa {
+namespace Lanora {
   public sealed class Recorder {
     public event Action Changed = delegate { };
     readonly object gate = new object();
@@ -40,9 +40,9 @@ namespace Sofa {
       Link = ""; held.Clear(); shellTime = 0; lastClickTime = 0; winAlone = false; on = true;
       front = Win.GetForegroundWindow();
       work = new BlockingCollection<Action>();
-      worker = new Thread(() => { foreach (var job in work.GetConsumingEnumerable()) try { job(); } catch (Exception e) { Debug.WriteLine(e); } }) { IsBackground = true, Name = "Sofa recorder" };
+      worker = new Thread(() => { foreach (var job in work.GetConsumingEnumerable()) try { job(); } catch (Exception e) { Debug.WriteLine(e); } }) { IsBackground = true, Name = "Lanora recorder" };
       worker.Start();
-      hover = new Thread(WatchHover) { IsBackground = true, Name = "Sofa hover" };
+      hover = new Thread(WatchHover) { IsBackground = true, Name = "Lanora hover" };
       hover.Start();
       var ready = new ManualResetEvent(false);
       hooks = new Thread(() => {
@@ -60,7 +60,7 @@ namespace Sofa {
         Dispatcher.Run();
         look.Stop();
         Win.UnhookWindowsHookEx(mouseHook); Win.UnhookWindowsHookEx(keyHook); Win.UnhookWinEvent(frontHook);
-      }) { IsBackground = true, Name = "Sofa hooks" };
+      }) { IsBackground = true, Name = "Lanora hooks" };
       hooks.SetApartmentState(ApartmentState.STA);
       hooks.Start();
       ready.WaitOne(3000);
@@ -95,7 +95,7 @@ namespace Sofa {
         if (p.X != last.X || p.Y != last.Y) { last = p; asked = false; lock (hoverGate) hoverGood = false; Thread.Sleep(25); continue; }
         if (!asked && Win.ProcessOf(Win.GetAncestor(Win.WindowFromPoint(p), 2)) != me) {
           ElementInfo info;
-          if (Engine.SofaElementAt(p.X, p.Y, out info) == 1) { POINT now; Win.GetCursorPos(out now); if (now.X == p.X && now.Y == p.Y) lock (hoverGate) { hoverInfo = info; hoverPoint = p; hoverGood = true; } }
+          if (Engine.LanoraElementAt(p.X, p.Y, out info) == 1) { POINT now; Win.GetCursorPos(out now); if (now.X == p.X && now.Y == p.Y) lock (hoverGate) { hoverInfo = info; hoverPoint = p; hoverGood = true; } }
         }
         asked = true;
         Thread.Sleep(20);
@@ -159,7 +159,7 @@ namespace Sofa {
       }
       var s = new Step { Type = type, Shell = IsShell(root) };
       ElementInfo e;
-      if (known.HasValue) Describe(s, known.Value, p); else if (Engine.SofaElementAt(p.X, p.Y, out e) == 1) Describe(s, e, p);
+      if (known.HasValue) Describe(s, known.Value, p); else if (Engine.LanoraElementAt(p.X, p.Y, out e) == 1) Describe(s, e, p);
       Place(s, root, p);
       if (s.Shell) shellTime = Util.Now(); else Opened(root); // some apps come up behind, and only reach the front with this click
       Add(s);
@@ -233,7 +233,7 @@ namespace Sofa {
         }
       }
       if (text.Length > 0) {
-        ElementInfo e; bool secret = Engine.SofaFocusedElement(out e) == 1 && e.IsPassword != 0;
+        ElementInfo e; bool secret = Engine.LanoraFocusedElement(out e) == 1 && e.IsPassword != 0;
         var s = new Step { Type = "text", Text = secret ? "" : text, Secret = secret, Shell = shell }; // a password is never kept, not even for a moment
         Place(s, root, new POINT());
         Add(s);
@@ -274,7 +274,7 @@ namespace Sofa {
       var hwnd = front; var exe = Path.GetFileName(Win.Exe(Win.ProcessOf(hwnd))).ToLowerInvariant();
       if (exe != "chrome.exe" && exe != "msedge.exe" && exe != "brave.exe") return;
       var s = new StringBuilder(2000);
-      if (Engine.SofaElementValue(hwnd.ToInt64(), "Address and search bar", 50004, s, 2000) != 1 || s.Length == 0) return;
+      if (Engine.LanoraElementValue(hwnd.ToInt64(), "Address and search bar", 50004, s, 2000) != 1 || s.Length == 0) return;
       var text = s.ToString(); Uri uri;
       if (text.IndexOf("://", StringComparison.Ordinal) < 0) text = "https://" + text;
       if (Uri.TryCreate(text, UriKind.Absolute, out uri) && (uri.Scheme == "https" || uri.Scheme == "http") && uri.Host.Contains(".")) Link = uri.AbsoluteUri;

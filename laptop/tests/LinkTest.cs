@@ -12,14 +12,14 @@ using System.Security.Authentication;
 using System.Text;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   sealed class Fake : IDisposable {
     readonly TcpClient tcp = new TcpClient(); readonly SslStream ssl; public byte[] Fp;
     public readonly BlockingCollection<J> Inbox = new BlockingCollection<J>(); public readonly List<byte[]> Video = new List<byte[]>(); public int Keys, SoundBytes; public volatile bool Closed; public int ReadDelay, Hold; readonly Queue<long> held = new Queue<long>(); public readonly List<long> Late = new List<long>();
     public Fake(int port) {
       tcp.Connect(IPAddress.Loopback, port); tcp.NoDelay = true;
       ssl = new SslStream(tcp.GetStream(), false, (o, cert, chain, e) => { Fp = Identity.Fingerprint(cert); return true; });
-      ssl.AuthenticateAsClient("Sofa", null, SslProtocols.Tls12, false);
+      ssl.AuthenticateAsClient("Lanora", null, SslProtocols.Tls12, false);
       new Thread(() => { try { var h = new byte[5]; while (Fill(h)) { var d = new byte[h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3]]; if (!Fill(d)) break; if (h[4] == 1) Inbox.Add(J.Parse(Encoding.UTF8.GetString(d))); else if (h[4] == 2) { long t = 0; for (int i = 0; i < 8; i++) t = t << 8 | d[1 + i]; lock (Video) { Video.Add(d.Skip(9).ToArray()); Keys += d[0]; Late.Add(System.Diagnostics.Stopwatch.GetTimestamp() / (System.Diagnostics.Stopwatch.Frequency / 1000000) - t); } if (ReadDelay > 0) Thread.Sleep(ReadDelay); held.Enqueue(t); while (held.Count > Hold) Send(new J("seen").With("p", held.Dequeue())); } else SoundBytes += d.Length; } } catch (Exception) { } Closed = true; }) { IsBackground = true }.Start();
     }
     bool Fill(byte[] b) { int at = 0; while (at < b.Length) { int n = ssl.Read(b, at, b.Length - at); if (n <= 0) return false; at += n; } return true; }
@@ -40,7 +40,7 @@ namespace Sofa {
       try {
         using (var f = new Fake(port) { Hold = hold == 60 ? 0 : hold }) {
           f.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); f.Wait("screen"); int w = hub.Share.Info.ScreenWidth, h = hub.Share.Info.ScreenHeight; var good = new List<string>(); var pic = new byte[w * h * 4]; var random = new Random(4);
-          var decoded = new byte[3]; PictureCallback seen = (u, d, a, b, st) => Marshal.Copy(d + st * (b / 2) + a / 2 * 4, decoded, 0, 3); var dec = Engine.SofaDecoderStart(seen, IntPtr.Zero); int done = 0;
+          var decoded = new byte[3]; PictureCallback seen = (u, d, a, b, st) => Marshal.Copy(d + st * (b / 2) + a / 2 * 4, decoded, 0, 3); var dec = Engine.LanoraDecoderStart(seen, IntPtr.Zero); int done = 0;
           for (int turn = 0; turn < 4; turn++) {
             byte shade = (byte)(40 + turn * 55); if (turn == 1) f.Hold = hold; // 60: this phone suddenly stops answering
             for (int k = 0; k < 25; k++) { // a new window: the whole picture changes, and changes again
@@ -49,10 +49,10 @@ namespace Sofa {
               hub.Share.Feed(pic); Thread.Sleep(12);
             }
             Thread.Sleep(1500);
-            List<byte[]> v; lock (f.Video) v = f.Video.ToList(); for (; done < v.Count; done++) Engine.SofaDecoderPush(dec, v[done], v[done].Length, done);
+            List<byte[]> v; lock (f.Video) v = f.Video.ToList(); for (; done < v.Count; done++) Engine.LanoraDecoderPush(dec, v[done], v[done].Length, done);
             good.Add(Math.Abs(decoded[0] - shade) < 12 ? "yes" : "FROZEN");
           }
-          Engine.SofaDecoderStop(dec); GC.KeepAlive(seen);
+          Engine.LanoraDecoderStop(dec); GC.KeepAlive(seen);
           Is(good.All(g => g == "yes"), (hold == 60 ? "a phone that stops answering" : "a phone that keeps " + hold + " pictures back") + " still gets every new window: " + string.Join(" ", good) + ", " + done + " pictures");
         }
       } finally { Thread.Sleep(300); Share.Stage = null; }
@@ -60,7 +60,7 @@ namespace Sofa {
 
     // With the real mouse, and a window that runs as administrator in front. Somebody else has to put it there: "LinkTest guard" then only moves the pointer a little.
     static int Guard(string report) {
-      var words = new StringWriter(); Console.SetOut(words); var folder = Path.Combine(Path.GetTempPath(), "sofa-guard-" + Util.NewId(4)); var hub = new Hub(folder, IPAddress.Loopback, 0);
+      var words = new StringWriter(); Console.SetOut(words); var folder = Path.Combine(Path.GetTempPath(), "lanora-guard-" + Util.NewId(4)); var hub = new Hub(folder, IPAddress.Loopback, 0);
       try {
         hub.Start(); string id = "phone-" + Util.NewId(), token = Util.NewId(); hub.Store.Devices.Add(new Device { Id = id, Name = "Test phone", Kind = "phone", TokenHash = Util.Hex(Util.Sha(Encoding.ASCII.GetBytes(token))) });
         using (var line = new Fake(hub.Server.ActualPort)) {
@@ -81,7 +81,7 @@ namespace Sofa {
     static int Main(string[] args) {
       if (args.Length == 2 && args[0] == "guard") return Guard(args[1]);
       Console.OutputEncoding = Encoding.UTF8;
-      var folder = Path.Combine(Path.GetTempPath(), "sofa-link-" + Util.NewId(4));
+      var folder = Path.Combine(Path.GetTempPath(), "lanora-link-" + Util.NewId(4));
       var hub = new Hub(folder, IPAddress.Loopback, 0); hub.Start(); int port = hub.Server.ActualPort;
       Pairing asked = null; hub.PairChanged += p => asked = p;
       string id = "phone-" + Util.NewId();
@@ -109,7 +109,7 @@ namespace Sofa {
           f.Send(new J("match")); Is(f.Wait("paired", 500).Count == 0, "one yes is not enough");
           hub.SayMatch(); var paired = f.Wait("paired"); token = paired.S("token"); Is(token.Length == 64 && hub.Store.Devices.Count == 1, "after both say yes, the phone is added");
         }
-        Is(!File.ReadAllText(Path.Combine(folder, "sofa.json")).Contains(token), "the laptop's file does not contain the phone's key");
+        Is(!File.ReadAllText(Path.Combine(folder, "lanora.json")).Contains(token), "the laptop's file does not contain the phone's key");
 
         // Everyday use
         var cmd = hub.Keep("Wait a little", "teal", "spark", new List<Step> { new Step { Type = "scroll", Amount = 0, Exe = "no-such-app.exe", App = "Nothing", WindowClass = "none" } }, "");
@@ -135,7 +135,7 @@ namespace Sofa {
           var whole = Input.Divert; var queue = new Queue<KeyValuePair<long, INPUT[]>>(); bool busy = true; Input.Divert = list => { lock (queue) queue.Enqueue(new KeyValuePair<long, INPUT[]>(Util.Now() + 35, list)); };
           var lag = new Thread(() => { while (true) { INPUT[] now = null; lock (queue) { if (queue.Count > 0 && queue.Peek().Key <= Util.Now()) now = queue.Dequeue().Value; else if (!busy && queue.Count == 0) return; } if (now != null) whole(now); else Thread.Sleep(1); } }); lag.Start();
           Share.Stage.Cursor = new POINT { X = 200, Y = 300 }; line.Send(new J("hands").With("on", true)); for (int k = 0; k < 60; k++) { line.Send(new J("m").With("a", "move").With("dx", 8.0 / across).With("dy", 0)); Thread.Sleep(8); } Thread.Sleep(150); busy = false; lag.Join(); Is(Math.Abs(Share.Stage.Cursor.X - 680) <= 2, "on a busy laptop no movement gets lost: " + (Share.Stage.Cursor.X - 200) + " of 480 dots");
-          Input.Divert = list => { }; bool told = false; for (int k = 0; k < 20; k++) { if (!Input.MoveBy(9, 0, Input.Everywhere())) told = true; Thread.Sleep(10); } Input.Divert = whole; Is(told, "Sofa notices when Windows does not move the pointer"); Thread.Sleep(120); Share.Stage.Cursor = new POINT { X = 500, Y = 300 }; line.Send(new J("m").With("a", "move").With("dx", 10.0 / across).With("dy", 0)); Thread.Sleep(100); Is(Math.Abs(Share.Stage.Cursor.X - 510) <= 1, "and carries on from the right place afterwards"); line.Send(new J("hands").With("on", false)); Thread.Sleep(100);
+          Input.Divert = list => { }; bool told = false; for (int k = 0; k < 20; k++) { if (!Input.MoveBy(9, 0, Input.Everywhere())) told = true; Thread.Sleep(10); } Input.Divert = whole; Is(told, "Lanora notices when Windows does not move the pointer"); Thread.Sleep(120); Share.Stage.Cursor = new POINT { X = 500, Y = 300 }; line.Send(new J("m").With("a", "move").With("dx", 10.0 / across).With("dy", 0)); Thread.Sleep(100); Is(Math.Abs(Share.Stage.Cursor.X - 510) <= 1, "and carries on from the right place afterwards"); line.Send(new J("hands").With("on", false)); Thread.Sleep(100);
           Share.Stage = null; Input.Divert = null;
           view.Send(new J("hello").With("id", id).With("token", token).With("role", "view")); var screen = view.Wait("screen", 8000); Is(screen.I("w") > 0, "watching starts: " + screen.I("w") + "x" + screen.I("h"));
           view.Send(new J("sound").With("on", true));
@@ -145,7 +145,7 @@ namespace Sofa {
           else Console.WriteLine("  --   pointer check skipped, someone is using the laptop");
           Thread.Sleep(2000);
           List<byte[]> video; lock (view.Video) video = view.Video.ToList();
-          PictureCallback seen = (u, d, a, b, s) => sent++; var dec = Engine.SofaDecoderStart(seen, IntPtr.Zero); foreach (var v in video) Engine.SofaDecoderPush(dec, v, v.Length, 0); Engine.SofaDecoderStop(dec); GC.KeepAlive(seen);
+          PictureCallback seen = (u, d, a, b, s) => sent++; var dec = Engine.LanoraDecoderStart(seen, IntPtr.Zero); foreach (var v in video) Engine.LanoraDecoderPush(dec, v, v.Length, 0); Engine.LanoraDecoderStop(dec); GC.KeepAlive(seen);
           Is(video.Count > 0 && sent == video.Count, "live picture: " + video.Count + " pictures, all readable, on the phone's side after " + (view.Late.Count > 0 ? (view.Late.Average() / 1000).ToString("0.0") : "?") + " ms on average");
           Console.WriteLine("       sound received: " + view.SoundBytes / 1024 + " KB (0 is fine when nothing is playing)");
 

@@ -5,13 +5,13 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   // For tests: a made-up desktop in place of the real one.
   public sealed class Stage { public POINT Cursor; public RECT Front; public string Title = ""; }
 
   public sealed class Share : IDisposable {
     public static Stage Stage;
-    public void Feed(byte[] bgra) { lock (gate) if (capture != IntPtr.Zero) Engine.SofaCaptureFeed(capture, bgra); }
+    public void Feed(byte[] bgra) { lock (gate) if (capture != IntPtr.Zero) Engine.LanoraCaptureFeed(capture, bgra); }
     public event Action Changed = delegate { };
     readonly List<Conn> viewers = new List<Conn>(); readonly HashSet<Conn> listeners = new HashSet<Conn>();
     readonly object gate = new object();
@@ -29,10 +29,10 @@ namespace Sofa {
         viewers.Add(c);
         if (capture == IntPtr.Zero && !restarting) {
           onVideo = OnVideo; bitrate = Top; calmSince = Util.Now(); hidden = false;
-          capture = Engine.SofaCaptureStart(Stage != null ? -1 : 0, 1920, 60, bitrate, onVideo, IntPtr.Zero, out Info);
+          capture = Engine.LanoraCaptureStart(Stage != null ? -1 : 0, 1920, 60, bitrate, onVideo, IntPtr.Zero, out Info);
           if (capture == IntPtr.Zero) { viewers.Remove(c); c.Finish(new J("no").With("why", "The laptop could not film its screen.")); return; }
-          eyes = new Thread(Watch) { IsBackground = true, Name = "Sofa eyes" }; eyes.Start();
-        } else Engine.SofaCaptureKeyframe(capture);
+          eyes = new Thread(Watch) { IsBackground = true, Name = "Lanora eyes" }; eyes.Start();
+        } else Engine.LanoraCaptureKeyframe(capture);
         c.Send(new J("screen").With("w", Info.Width).With("h", Info.Height).With("hidden", hidden));
         tellAll = true;
       }
@@ -48,33 +48,33 @@ namespace Sofa {
         if (viewers.Count == 0 && !restarting) { old = capture; capture = IntPtr.Zero; }
       }
       // Outside the lock, because the engine may still be handing us its last picture.
-      if (oldSound != IntPtr.Zero) Engine.SofaSoundStop(oldSound);
-      if (old != IntPtr.Zero) Engine.SofaCaptureStop(old);
+      if (oldSound != IntPtr.Zero) Engine.LanoraSoundStop(oldSound);
+      if (old != IntPtr.Zero) Engine.LanoraCaptureStop(old);
       Changed();
     }
     public void Listen(Conn c, bool on) {
       IntPtr old = IntPtr.Zero;
       lock (gate) {
         if (on && viewers.Contains(c)) listeners.Add(c); else listeners.Remove(c);
-        if (listeners.Count > 0 && sound == IntPtr.Zero) { onSound = OnSound; sound = Engine.SofaSoundStart(onSound, IntPtr.Zero); }
+        if (listeners.Count > 0 && sound == IntPtr.Zero) { onSound = OnSound; sound = Engine.LanoraSoundStart(onSound, IntPtr.Zero); }
         else if (listeners.Count == 0) { old = sound; sound = IntPtr.Zero; }
       }
-      if (old != IntPtr.Zero) Engine.SofaSoundStop(old);
+      if (old != IntPtr.Zero) Engine.LanoraSoundStop(old);
     }
-    public void Refresh() { lock (gate) if (capture != IntPtr.Zero && Util.Now() - lastKeyAsk > 250) { lastKeyAsk = Util.Now(); Engine.SofaCaptureKeyframe(capture); } }
+    public void Refresh() { lock (gate) if (capture != IntPtr.Zero && Util.Now() - lastKeyAsk > 250) { lastKeyAsk = Util.Now(); Engine.LanoraCaptureKeyframe(capture); } }
 
     // The screen got another size, or moved to the other graphics chip. Filming starts over, and the viewers stay.
     void Again() {
       IntPtr old; lock (gate) { if (capture == IntPtr.Zero || restarting) return; restarting = true; old = capture; capture = IntPtr.Zero; }
-      Engine.SofaCaptureStop(old);
+      Engine.LanoraCaptureStop(old);
       for (int tries = 0; ; tries++) {
         lock (gate) {
           if (viewers.Count == 0) { restarting = false; return; }
-          capture = Engine.SofaCaptureStart(Stage != null ? -1 : 0, 1920, 60, bitrate, onVideo, IntPtr.Zero, out Info);
+          capture = Engine.LanoraCaptureStart(Stage != null ? -1 : 0, 1920, 60, bitrate, onVideo, IntPtr.Zero, out Info);
           if (capture != IntPtr.Zero) {
             restarting = false; hidden = false; tellAll = true;
             foreach (var c in viewers) c.Send(new J("screen").With("w", Info.Width).With("h", Info.Height).With("hidden", false));
-            if (!eyes.IsAlive) { eyes = new Thread(Watch) { IsBackground = true, Name = "Sofa eyes" }; eyes.Start(); }
+            if (!eyes.IsAlive) { eyes = new Thread(Watch) { IsBackground = true, Name = "Lanora eyes" }; eyes.Start(); }
             return;
           }
         }
@@ -95,8 +95,8 @@ namespace Sofa {
       bool slow = false; int budget = Math.Max(150000, bitrate / 8 / 3); // about a third of a second
       foreach (var c in now) if (!c.SendVideo(bytes, key != 0, time, budget)) slow = true;
       long t = Util.Now();
-      if (slow) { bitrate = Math.Max(Low, (int)(bitrate * .7)); calmSince = t; ThreadPool.QueueUserWorkItem(x => { lock (gate) if (capture != IntPtr.Zero) { Engine.SofaCaptureBitrate(capture, bitrate); Engine.SofaCaptureKeyframe(capture); } }); }
-      else if (bitrate < Top && t - calmSince > 4000) { bitrate = Math.Min(Top, (int)(bitrate * 1.15)); calmSince = t; ThreadPool.QueueUserWorkItem(x => { lock (gate) if (capture != IntPtr.Zero) Engine.SofaCaptureBitrate(capture, bitrate); }); }
+      if (slow) { bitrate = Math.Max(Low, (int)(bitrate * .7)); calmSince = t; ThreadPool.QueueUserWorkItem(x => { lock (gate) if (capture != IntPtr.Zero) { Engine.LanoraCaptureBitrate(capture, bitrate); Engine.LanoraCaptureKeyframe(capture); } }); }
+      else if (bitrate < Top && t - calmSince > 4000) { bitrate = Math.Min(Top, (int)(bitrate * 1.15)); calmSince = t; ThreadPool.QueueUserWorkItem(x => { lock (gate) if (capture != IntPtr.Zero) Engine.LanoraCaptureBitrate(capture, bitrate); }); }
     }
     void OnSound(IntPtr user, IntPtr data, int size) {
       Conn[] now;

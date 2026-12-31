@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Sofa {
+namespace Lanora {
   public static class Util {
     public static byte[] Random(int bytes) { var b = new byte[bytes]; using (var r = RandomNumberGenerator.Create()) r.GetBytes(b); return b; }
     public static string NewId(int bytes = 9) { return Convert.ToBase64String(Random(bytes)).Replace('+', '-').Replace('/', '_').TrimEnd('='); }
@@ -90,7 +90,7 @@ namespace Sofa {
     public static Device From(J j) { return new Device { Id = j.S("id"), Name = j.S("name"), Kind = j.S("kind", "phone"), TokenHash = j.S("token"), Added = j.L("added") }; }
   }
 
-  // Everything Sofa remembers, in one small file on this laptop.
+  // Everything Lanora remembers, in one small file on this laptop.
   public sealed class Store {
     public readonly string Folder;
     public readonly List<Command> Commands = new List<Command>();
@@ -98,7 +98,7 @@ namespace Sofa {
     public J Settings = new J();
     public string Id;
     readonly object gate = new object();
-    string File_ { get { return Path.Combine(Folder, "sofa.json"); } }
+    string File_ { get { var old = Path.Combine(Folder, "sofa.json"); return File.Exists(old) ? old : Path.Combine(Folder, "lanora.json"); } } // Sofa was the name up to version 0.6
 
     public Store(string folder) {
       Folder = folder;

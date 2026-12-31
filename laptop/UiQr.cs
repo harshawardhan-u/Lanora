@@ -5,7 +5,7 @@ using System.Text;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 
-namespace Sofa {
+namespace Lanora {
   public static class Qr {
     const int Size = 29, Data = 44, Extra = 26; // version 3, medium correction
     public static BitmapSource Picture(string text) {

@@ -5,9 +5,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   public static class Input {
-    // Marks our own clicks and keys, so the recorder never records Sofa itself.
+    // Marks our own clicks and keys, so the recorder never records Lanora itself.
     public static readonly IntPtr Mark = new IntPtr(0x50FA);
 
     public static Action<INPUT[]> Divert; // for tests: nothing reaches the real mouse or keyboard

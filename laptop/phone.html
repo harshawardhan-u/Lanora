@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0B0D12">
+<title>Lanora</title>
+<style>
+*{box-sizing:border-box}
+html{height:100%;background:#0b0d12}
+body{margin:0;min-height:100%;display:grid;place-items:center;padding:32px 22px;font:17px/1.5 system-ui,sans-serif;color:#f0f2f7;background:radial-gradient(circle at 12px 12px,#ffffff14 1px,transparent 1.4px) 0 0/24px 24px,radial-gradient(90vw 60vh at 80% -10%,#8fb4ff33,transparent)}
+main{width:100%;max-width:420px}
+svg{width:44px;height:52px;fill:#8fb4ff;display:block;margin-bottom:22px}
+h1{font-size:29px;line-height:1.15;margin:0 0 10px;letter-spacing:-.01em;overflow-wrap:anywhere}
+p{margin:0 0 22px;color:#99a1b3}
+a{color:#8fb4ff}
+.go{display:flex;align-items:center;justify-content:center;min-height:60px;border-radius:18px;background:#f0f2f7;color:#12151d;font-weight:650;font-size:19px;text-decoration:none}
+.go:active{background:#8fb4ff}
+a:focus-visible{outline:3px solid #8fb4ff;outline-offset:3px}
+ol{list-style:none;margin:26px 0 22px;padding:18px 20px;border:1px solid #ffffff1a;border-radius:18px;background:#181b24}
+li{color:#99a1b3}
+li+li{margin-top:12px}
+li b{color:#f0f2f7;display:block;font-weight:600}
+small{font-size:15px;color:#99a1b3}
+[hidden]{display:none!important}
+</style>
+<main>
+<svg viewBox="0 0 16 20" aria-hidden="true"><path d="M3 0v17l4.2-3.8 2.8 6.2 2.8-1.2-2.7-6 5.5-.2z"/></svg>
+<div id="phone">
+<h1>Connect to “{NAME}”</h1>
+<p>Have Lanora on this phone? It opens and connects. If not, the app downloads first.</p>
+<a class="go" id="go" href="{OPEN}">Continue</a>
+<ol>
+<li><b>First time?</b> Open the downloaded file and press Install. Android asks once whether this browser may install apps.</li>
+<li><b>After that</b> Open Lanora. It finds this laptop by itself.</li>
+</ol>
+<small>Nothing happened? <a href="/lanora.apk">Download the app ({SIZE} MB)</a></small>
+</div>
+<div id="tv" hidden>
+<h1>Lanora for this TV</h1>
+<p>It shows “{NAME}” on the big screen, and your phone is the mouse pad.</p>
+<a class="go" href="/lanora.apk">Download the app</a>
+</div>
+<div id="apple" hidden>
+<h1>Not for iPhone yet</h1>
+<p>The Lanora app works on Android phones, tablets and TVs. An iPhone cannot install it. Please scan the code with an Android phone.</p>
+</div>
+<div id="desk" hidden>
+<h1>Open this on your phone</h1>
+<p>Scan the code on the laptop with your phone’s camera, or type this page’s address there.</p>
+</div>
+</main>
+<script>
+const u=navigator.userAgent,touchMac=/Macintosh/.test(u)&&navigator.maxTouchPoints>1
+const who=/iPhone|iPad|iPod/.test(u)||touchMac?'apple':/Android/.test(u)?/TV|AFT|BRAVIA/i.test(u)?'tv':'phone':'desk'
+for(const d of document.querySelectorAll('main>div'))d.hidden=d.id!==who
+</script>
+</html>

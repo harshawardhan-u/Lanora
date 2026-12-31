@@ -11,20 +11,21 @@ using System.Windows.Media.Animation;
 using System.Windows.Shapes;
 using System.Windows.Threading;
 
-namespace Sofa {
-  public sealed class MainWindow : SofaWindow {
-    readonly Hub hub; readonly Grid root = new Grid();
+namespace Lanora {
+  public sealed class MainWindow : LanoraWindow {
+    readonly Hub hub; readonly Awake awake; readonly Grid root = new Grid(); Grid ready;
     Grid sheetLayer; Tiles tiles; StackPanel dock, page; TextBlock count; Border toast;
     public Action Record = delegate { }, AddDevice = delegate { }; public Action<Device> ShowPhone = delegate { };
-    public Action<bool> AutoStart = delegate { }; public Func<bool> AutoStarts = () => false;
+    public Action<Action<bool>> LetIn = done => { }; Way way; public Way Way { get { return way; } set { if (way == value) return; way = value; Strip(); } }
     Action onSheetClosed;
     static Room R { get { return Room.Now; } }
 
-    public MainWindow(Hub hub) : base(true, false) {
-      this.hub = hub; Width = 1040; Height = 700; MinWidth = 760; MinHeight = 560; WindowStartupLocation = WindowStartupLocation.CenterScreen;
+    public MainWindow(Hub hub, Awake awake) : base(true, false) {
+      this.hub = hub; this.awake = awake; Width = 1040; Height = 700; MinWidth = 860; MinHeight = 560; WindowStartupLocation = WindowStartupLocation.CenterScreen;
       Content = root;
       Build();
       hub.Changed += () => Dispatcher.BeginInvoke(new Action(Fill));
+      awake.Changed += () => Dispatcher.BeginInvoke(new Action(Strip)); Activated += (s, e) => { if (Startup.On != starts) Strip(); }; // it can also be switched in Task Manager
       hub.Runner.Changed += r => Dispatcher.BeginInvoke(new Action(() => Mark(r)));
       PreviewKeyDown += (s, e) => { if (e.Key == Key.Escape && sheetLayer.Visibility == Visibility.Visible) { CloseSheet(); e.Handled = true; } };
       StateChanged += (s, e) => root.Margin = new Thickness(WindowState == WindowState.Maximized ? 7 : 0);
@@ -38,15 +39,15 @@ namespace Sofa {
       var all = new Grid(); all.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); all.RowDefinitions.Add(new RowDefinition()); root.Children.Add(all);
 
       var top = new Grid { Background = Brushes.Transparent, Height = 58 }; top.MouseLeftButtonDown += (s, e) => { if (e.ClickCount == 2) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; else Drag(e); };
-      top.Children.Add(Ui.Row(10, new Mark(17), Ui.H("Sofa", 16)).Align(HorizontalAlignment.Left).M(40));
-      top.Children.Add(Ui.Row(2, Ui.IconBtn("settings", "Settings", Settings), Ui.IconBtn("minus", "Minimise", () => WindowState = WindowState.Minimized), Ui.IconBtn("x", "Close (Sofa stays ready in the background)", Close)).Align(HorizontalAlignment.Right).M(0, 0, 14));
+      top.Children.Add(Ui.Row(10, new Mark(17), Ui.H("Lanora", 16)).Align(HorizontalAlignment.Left).M(40));
+      top.Children.Add(Ui.Row(2, Ui.IconBtn("settings", "Settings", Settings), Ui.IconBtn("minus", "Minimise", () => WindowState = WindowState.Minimized), Ui.IconBtn("x", "Close (Lanora stays ready in the background)", Close)).Align(HorizontalAlignment.Right).M(0, 0, 14));
       all.Children.Add(top);
 
       var head = new Grid(); count = Ui.T("", 15, R.Soft);
       head.Children.Add(Ui.Col(2, Ui.H("Commands", 30), count).Align(HorizontalAlignment.Left));
       var rec = Ui.Strong("Record a command", null, () => Record(), 16, 50); var ink = R.Dark ? Color.FromRgb(0x12, 0x15, 0x1D) : Colors.White;
       rec.Content = Ui.Row(11, new Ellipse { Width = 12, Height = 12, Fill = Ui.Br(R.Dark ? Color.FromRgb(0xE5, 0x3B, 0x2C) : Color.FromRgb(0xFF, 0x7A, 0x6E)) }, Ui.T("Record a command", 16, ink, true)); head.Children.Add(rec.Align(HorizontalAlignment.Right));
-      tiles = new Tiles(); page = Ui.Col(24, head, tiles); page.Margin = new Thickness(40, 18, 30, 104);
+      tiles = new Tiles(); ready = new Grid(); Strip(); page = Ui.Col(22, head, ready, tiles); page.Margin = new Thickness(40, 18, 30, 104);
       all.Children.Add(Ui.Scroll(page).At(0, 1));
 
       // The dock floats above the page: who is connected, and Add.
@@ -65,12 +66,66 @@ namespace Sofa {
       var t = new DispatcherTimer { Interval = TimeSpan.FromSeconds(3.2) }; t.Tick += (s, e) => { t.Stop(); Ui.Slide(toast, OpacityProperty, 0, 400); }; t.Start();
     }
 
+    // ---- Always ready: whether phones can come in, whether the laptop stays awake, and whether Lanora starts by itself
+    bool starts;
+    void Strip() {
+      if (ready == null) return; ready.Children.Clear(); ready.ColumnDefinitions.Clear(); for (int i = 0; i < 3; i++) ready.ColumnDefinitions.Add(new ColumnDefinition()); starts = Startup.On; bool shut = way != Way.Open, on = awake.When != "";
+      Action<int, FrameworkElement> put = (n, e) => ready.Children.Add(e.M(n == 0 ? 0 : 7, 0, n == 2 ? 0 : 7).At(n));
+      put(0, Card(shut ? "shield" : "wifi", shut ? "Phones are kept out" : "Phones can connect", shut ? "Windows blocks them" : "On your own Wi-Fi", !shut, shut, shut ? Ui.Strong(way == Way.Shut ? "Open" : "Fix", null, Fix, 14, 34) : null, null));
+      put(1, Card("sun", "Stay awake", awake.When == "always" ? "All the time" : !on ? "Off. It may fall asleep" : Awake.Plugged ? "While plugged in" : "Once it is plugged in", on, false, Ui.Switch(on, "Stay awake", v => Later(() => awake.When = v ? "plugged" : "")), AwakeSheet));
+      put(2, Card("power", "Start with Windows", starts ? "Ready by itself" : "Off. You open it yourself", starts, false, Ui.Switch(starts, "Start with Windows", v => Later(() => { Startup.On = v; Strip(); })), null));
+    }
+    void Later(Action what) { var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(220) }; t.Tick += (s, e) => { t.Stop(); what(); }; t.Start(); } // lets the switch finish its movement
+    static Border Card(string icon, string title, string text, bool on, bool bad, UIElement right, Action more) {
+      var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+      var words = new Grid(); words.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); words.ColumnDefinitions.Add(new ColumnDefinition());
+      words.Children.Add(Ui.Icon(icon, 20, bad ? Ui.Red : on ? Room.Accent : R.Soft)); words.Children.Add(Ui.Col(-1, Ui.T(title, 15, null, true), Ui.T(text, 13, bad ? Ui.Red : R.Soft)).M(12).At(1)); words.Background = Brushes.Transparent;
+      g.Children.Add(more == null ? words : (UIElement)Ui.Wrap(words, title + ": " + text + ". Change", more)); if (right != null) { ((FrameworkElement)right).VerticalAlignment = VerticalAlignment.Center; g.Children.Add(((FrameworkElement)right).M(10).At(1)); }
+      var b = Ui.Glass(g, 18, Ui.Fade(R.Panel, .82)); b.Padding = new Thickness(16, 11, 14, 12); b.MinHeight = 62; if (bad) b.BorderBrush = Ui.Br(Ui.Fade(Ui.Red, .5)); return b;
+    }
+    void Fix() {
+      if (way == Way.Shut) { try { System.Diagnostics.Process.Start("firewall.cpl"); } catch (Exception) { } Say("Windows is set to block everything. Switch that off here"); return; }
+      Say("Windows asks you now. Press Yes"); LetIn(ok => Say(ok ? "Done. Phones can connect" : "Nothing was changed. Phones still can’t connect"));
+    }
+
+    // The first start: everything the laptop needs, explained before Windows asks.
+    public void GetReady(bool door, Action<bool> done) {
+      bool plugged = true, begin = true, busy = false; var list = Ui.Col(18, Ui.H("Get this laptop ready", 23), Ui.T("Once, and then it is always there for your phone. You can change all of it later.", 15, R.Soft, false, true));
+      if (door) list.Children.Add(Row("wifi", "Let your phone in", "Windows asks for your permission. Press Yes. Only devices on the same Wi-Fi can reach Lanora, at home and in other places.", null).M(0, 22));
+      list.Children.Add(Row("sun", "Stay awake while plugged in", "A sleeping laptop can’t hear your phone. Keep the lid open.", Ui.Switch(plugged, "Stay awake while plugged in", v => plugged = v)).M(0, 20));
+      list.Children.Add(Row("power", "Start with Windows", "Quietly, next to the clock.", Ui.Switch(begin, "Start with Windows", v => begin = v)).M(0, 20));
+      var foot = new Grid(); var over = false; Action<bool> end = ok => { if (over) return; over = true; if (sheetLayer.Visibility == Visibility.Visible) { onSheetClosed = null; CloseSheet(); } done(ok); };
+      foot.Children.Add(Ui.Btn("Not now", null, CloseSheet, Ui.Fade(R.Ink, 0), R.Soft, 15, 46).Align(HorizontalAlignment.Left).M(-14)); Button go = null;
+      go = Ui.Strong(door ? "Make it ready" : "Done", door ? "shield" : "check", () => {
+        if (busy) return; busy = true; awake.When = plugged ? "plugged" : ""; Startup.On = begin; Strip(); if (!door) { end(true); return; }
+        go.Content = Ui.T("Press Yes when Windows asks", 15, ((SolidColorBrush)go.Foreground).Color, true); LetIn(ok => { if (ok) { end(true); return; } busy = false; go.Content = Ui.T("Try again", 15, ((SolidColorBrush)go.Foreground).Color, true); Say("Windows did not get a Yes, so phones can’t connect yet"); });
+      }, 15.5, 46); foot.Children.Add(go.Align(HorizontalAlignment.Right)); list.Children.Add(foot.M(0, 26));
+      Sheet(list, 540, () => end(false));
+    }
+    static FrameworkElement Row(string icon, string title, string text, UIElement right) {
+      var g = new Grid(); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); g.ColumnDefinitions.Add(new ColumnDefinition()); g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+      g.Children.Add(new Border { Width = 42, Height = 42, CornerRadius = new CornerRadius(13), Background = Ui.Br(Ui.Fade(Room.Accent, .14)), VerticalAlignment = VerticalAlignment.Top, Child = Ui.Icon(icon, 21, Room.Accent) });
+      g.Children.Add(Ui.Col(1, Ui.T(title, 16.5, null, true), Ui.T(text, 14, R.Soft, false, true)).M(15, 0, 12).At(1)); if (right != null) { ((FrameworkElement)right).VerticalAlignment = VerticalAlignment.Center; g.Children.Add(right.At(2)); } return g;
+    }
+
+    public void AwakeSheet() {
+      var now = awake.When; var seg = new StackPanel { Orientation = Orientation.Horizontal }; Action paint = null; var dark = new ContentControl { Focusable = false };
+      paint = () => {
+        seg.Children.Clear(); foreach (var p in new[] { new[] { "", "Off" }, new[] { "plugged", "While plugged in" }, new[] { "always", "All the time" } }) { var k = p[0]; bool on = now == k; seg.Children.Add(Ui.Btn(p[1], null, () => { awake.When = now = k; paint(); }, on ? Ui.Fade(R.Ink, .14) : Ui.Fade(R.Ink, 0), on ? R.Ink : R.Soft, 15, 40).M(seg.Children.Count > 0 ? 3 : 0)); }
+        dark.Opacity = now == "" ? .45 : 1; dark.IsEnabled = now != "";
+      };
+      dark.Content = Row("moon", "Let the screen go dark", "Saves power. But Windows may lock the laptop then, and nobody can unlock it from a phone.", Ui.Switch(awake.Dark, "Let the screen go dark", v => awake.Dark = v)); paint();
+      Sheet(Ui.Col(20, Head("Stay awake"), Ui.T("A sleeping laptop can’t hear your phone.", 15, R.Soft, false, true),
+        new Border { Background = Ui.Br(R.Field), BorderBrush = Ui.Br(R.Line), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(15), Padding = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left, Child = seg }, dark,
+        Ui.T("Keep the lid open: closing it still sends the laptop to sleep. While a phone is connected it never falls asleep.", 14, R.Soft, false, true)), 520);
+    }
+
     // ---- Tiles
     readonly Dictionary<string, TileShape> shapes = new Dictionary<string, TileShape>(); int shown = -1;
     public void Fill() {
       List<Command> all; List<Device> devices; lock (hub.Store) { all = hub.Store.Commands.ToList(); devices = hub.Store.Devices.ToList(); }
       count.Text = all.Count == 0 ? "Teach your laptop something, then press it on your phone." : "Press one to see what it does, or to change it.";
-      tiles.Children.Clear(); shapes.Clear(); while (page.Children.Count > 2) page.Children.RemoveAt(2);
+      tiles.Children.Clear(); shapes.Clear(); while (page.Children.Count > 3) page.Children.RemoveAt(3);
       foreach (var c in all) {
         TileShape shape; var tile = Tile(c, out shape, () => CommandSheet(c, false)); shapes[c.Id] = shape;
         tiles.Children.Add(tile);
@@ -171,8 +226,8 @@ namespace Sofa {
     // ---- A phone or TV
     void DeviceSheet(Device d) {
       bool here = hub.Online(d.Id); bool tv = d.Kind == "tv";
-      var list = Ui.Col(18, Head(d.Name), Ui.T(here ? "Connected right now." : tv ? "Not connected. Open Sofa on the TV." : "Not connected. Open Sofa on the phone.", 15.5, R.Soft, false, true));
-      if (!tv) list.Children.Add(Big("phone", "See this phone on the laptop", here ? "Its screen opens in a small window. The phone asks you first." : "Open Sofa on the phone first.", here, () => { CloseSheet(); ShowPhone(d); }).M(0, 18));
+      var list = Ui.Col(18, Head(d.Name), Ui.T(here ? "Connected right now." : tv ? "Not connected. Open Lanora on the TV." : "Not connected. Open Lanora on the phone.", 15.5, R.Soft, false, true));
+      if (!tv) list.Children.Add(Big("phone", "See this phone on the laptop", here ? "Its screen opens in a small window. The phone asks you first." : "Open Lanora on the phone first.", here, () => { CloseSheet(); ShowPhone(d); }).M(0, 18));
       var sure = false; Button away = null; away = Ui.Btn("Remove " + (tv ? "this TV" : "this phone"), "trash", () => { if (!sure) { sure = true; away.Background = Ui.Br(Ui.Red); away.Content = Ui.T("Really remove? It can’t connect any more", 15, Ui.On(Ui.Red), true); return; } hub.Forget(d); CloseSheet(); });
       list.Children.Add(away.Align(HorizontalAlignment.Left).M(0, 18));
       Sheet(list, 480);
@@ -199,7 +254,6 @@ namespace Sofa {
         name,
         row("Look", seg), row("Colour", lights),
         line("Phones may use the whole laptop", "Off: phones can only press your commands and watch.", Ui.Switch(hub.FullControl, "Phones may use the whole laptop", on => hub.FullControl = on)),
-        line("Start with Windows", "So your phone can reach it right away.", Ui.Switch(AutoStarts(), "Start with Windows", on => AutoStart(on))),
         Privacy()), 520);
     }
     static FrameworkElement Privacy() {

@@ -12,13 +12,16 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
 
-namespace Sofa {
+namespace Lanora {
   static class StageTest {
     static readonly object gate = new object(); static string logFile;
     static void Log(string s) { lock (gate) File.AppendAllText(logFile, DateTime.Now.ToString("HH:mm:ss.fff ") + s + "\n"); }
     static float scroll = 0; static int mx = 900, my = 500; static string typed = "";
 
+    static byte[] still; // a picture of 1920 by 1080 in place of the drawn desktop, for example for the website
     static byte[] Draw(int tick) {
+      var file = Environment.GetEnvironmentVariable("LANORA_PICTURE");
+      if (file != null) { if (still == null) using (var p = new Bitmap(file)) { var d = p.LockBits(new Rectangle(0, 0, 1920, 1080), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb); still = new byte[1920 * 1080 * 4]; Marshal.Copy(d.Scan0, still, 0, still.Length); p.UnlockBits(d); } return still; }
       using (var b = new Bitmap(1920, 1080, PixelFormat.Format32bppRgb)) using (var g = Graphics.FromImage(b)) {
         g.SmoothingMode = SmoothingMode.AntiAlias; g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
         using (var back = new LinearGradientBrush(new Rectangle(0, 0, 1920, 1080), Color.FromArgb(74, 111, 165), Color.FromArgb(222, 160, 130), 60f)) g.FillRectangle(back, 0, 0, 1920, 1080);
@@ -40,7 +43,7 @@ namespace Sofa {
       var token = Util.Hex(Util.Random(32)); var d = new Device { Id = "pretend-tv", Name = "Bedroom TV", Kind = "tv", TokenHash = Util.Hex(Util.Sha(System.Text.Encoding.ASCII.GetBytes(token))), Added = Util.Now() };
       lock (hub.Store) { hub.Store.Devices.RemoveAll(x => x.Id == d.Id); hub.Store.Devices.Add(d); } hub.Save();
       new Thread(() => { try {
-        var tcp = new System.Net.Sockets.TcpClient(); tcp.Connect(IPAddress.Loopback, hub.Server.ActualPort); var ssl = new System.Net.Security.SslStream(tcp.GetStream(), false, (s, c, h, e) => true); ssl.AuthenticateAsClient("Sofa", null, System.Security.Authentication.SslProtocols.Tls12, false);
+        var tcp = new System.Net.Sockets.TcpClient(); tcp.Connect(IPAddress.Loopback, hub.Server.ActualPort); var ssl = new System.Net.Security.SslStream(tcp.GetStream(), false, (s, c, h, e) => true); ssl.AuthenticateAsClient("Lanora", null, System.Security.Authentication.SslProtocols.Tls12, false);
         var hello = System.Text.Encoding.UTF8.GetBytes(new J("hello").With("id", d.Id).With("token", token).ToString()); ssl.Write(new[] { (byte)0, (byte)0, (byte)(hello.Length >> 8), (byte)hello.Length, (byte)1 }.Concat(hello).ToArray());
         Func<int, byte[]> read = n => { var b = new byte[n]; for (int at = 0; at < n;) { int k = ssl.Read(b, at, n - at); if (k <= 0) throw new IOException(); at += k; } return b; };
         while (true) { var h = read(5); var m = J.Parse(System.Text.Encoding.UTF8.GetString(read(h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3]))); if (m.S("t") == "show" || m.S("t") == "open") Log("tv told " + m); }
@@ -52,7 +55,7 @@ namespace Sofa {
       Share.Stage = new Stage { Front = new RECT { Left = 300, Top = 120, Right = 1300, Bottom = 840 }, Cursor = new POINT { X = mx, Y = my } };
       if (real) Share.Stage = null;
       if (!real) Input.Divert = list => { foreach (var i in list) if (i.Type == 0) { var m = i.Data.Mouse; if ((m.Flags & 1) != 0) { int l = Win.GetSystemMetrics(76), t = Win.GetSystemMetrics(77), w = Win.GetSystemMetrics(78), h = Win.GetSystemMetrics(79); mx = (int)Math.Round(l + m.X / 65535.0 * (w - 1)); my = (int)Math.Round(t + m.Y / 65535.0 * (h - 1)); if (Share.Stage != null) Share.Stage.Cursor = new POINT { X = mx, Y = my }; } else if ((m.Flags & 0x800) != 0) { scroll = Math.Max(-1800, Math.Min(0, scroll + m.Data)); Log("wheel " + m.Data + " at " + mx + "," + my); } else Log("mouse " + m.Flags + " at " + mx + "," + my); } else { var k = i.Data.Keyboard; if ((k.Flags & 2) == 0) { if ((k.Flags & 4) != 0) { typed += (char)k.Scan; Log("char " + (char)k.Scan); } else Log("key " + Input.NameOf(k.Key)); } } };
-      var hub = new Hub(Path.Combine(folder, "data"), IPAddress.Loopback, int.Parse(Environment.GetEnvironmentVariable("SOFA_PORT") ?? Server.Port.ToString())); hub.Name = Environment.GetEnvironmentVariable("SOFA_NAME") ?? "Living room laptop";
+      var hub = new Hub(Path.Combine(folder, "data"), IPAddress.Loopback, int.Parse(Environment.GetEnvironmentVariable("LANORA_PORT") ?? Server.Port.ToString())); hub.Name = Environment.GetEnvironmentVariable("LANORA_NAME") ?? "Living room laptop";
       Func<string, string, Step> key = (k, n) => new Step { Type = "key", Keys = k };
       if (hub.Store.Commands.Count == 0) {
         Action<string, string, string, string, Step[]> add = (n, c, i, l, s) => hub.Keep(n, c, i, s.ToList(), l);
@@ -66,7 +69,7 @@ namespace Sofa {
       hub.Added += d => Log("added " + d.Name + " " + d.Kind); hub.Share.Changed += () => Log("viewers " + hub.Share.Viewers.Count);
       IntPtr dec = IntPtr.Zero; int pics = 0; byte[] lastPic = null; int pw = 0, ph = 0, ps = 0; var picGate = new object();
       PictureCallback paint = (u, px, w, h, s) => { lock (picGate) { pics++; pw = w; ph = h; ps = s; if (lastPic == null || lastPic.Length != s * h) lastPic = new byte[s * h]; Marshal.Copy(px, lastPic, 0, lastPic.Length); } };
-      hub.Picture += (d, v, k, t) => { if (dec == IntPtr.Zero) dec = Engine.SofaDecoderStart(paint, IntPtr.Zero); Engine.SofaDecoderPush(dec, v, v.Length, t); };
+      hub.Picture += (d, v, k, t) => { if (dec == IntPtr.Zero) dec = Engine.LanoraDecoderStart(paint, IntPtr.Zero); Engine.LanoraDecoderPush(dec, v, v.Length, t); };
       hub.FromPhone += (d, m) => Log("phone says " + m.S("t") + " " + m.S("say") + (m.ContainsKey("on") ? " " + m["on"] : ""));
       hub.Start(); Log("ready");
       int done = 0; var end = Util.Now() + seconds * 1000L; int tick = 0; long nextDraw = 0;

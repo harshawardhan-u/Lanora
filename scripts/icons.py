@@ -1,7 +1,7 @@
 # Turns Lucide icons (ISC licence, https://lucide.dev) into plain paths that both Windows and Android can draw.
 import re, os, json
 src='archive/hush-web/node_modules/lucide-static/icons/'
-names={'spark':'zap','download':'download','folder':'folder','image':'image','film':'film','music':'music','mail':'mail','print':'printer','globe':'globe','code':'code-xml','game':'gamepad-2','note':'file-text','book':'book-open','heart':'heart','star':'star','camera':'camera','house':'house','coffee':'coffee','calendar':'calendar','cloud':'cloud-sun','news':'newspaper','bag':'shopping-bag',
+names={'spark':'zap','power':'power','plug':'plug','link':'link','download':'download','folder':'folder','image':'image','film':'film','music':'music','mail':'mail','print':'printer','globe':'globe','code':'code-xml','game':'gamepad-2','note':'file-text','book':'book-open','heart':'heart','star':'star','camera':'camera','house':'house','coffee':'coffee','calendar':'calendar','cloud':'cloud-sun','news':'newspaper','bag':'shopping-bag',
  'phone':'smartphone','tv':'tv','laptop':'laptop','settings':'settings-2','plus':'plus','x':'x','check':'check','trash':'trash-2','pencil':'pencil','undo':'undo-2','stop':'square','play':'play','pointer':'mouse-pointer-2','keyboard':'keyboard','back':'chevron-left','next':'chevron-right','up':'chevron-up','down':'chevron-down','sound':'volume-2','mute':'volume-x','lock':'lock','eye':'eye','sun':'sun','moon':'moon','more':'ellipsis','wifi':'wifi','hand':'hand','zoom':'scan-search','full':'maximize-2','minus':'minus','circle':'circle','menu':'square-menu','key':'key-round','search':'search','cast':'cast','scroll':'arrow-up-down','enter':'corner-down-left','shield':'shield-check','clock':'clock',
  'pad':'touchpad','mouse':'mouse','arrange':'layout-dashboard','prev':'skip-back','skip':'skip-forward','quieter':'volume-1','blend':'blend','reset':'rotate-ccw','speed':'gauge','monitor':'monitor','hide':'eye-off','keys':'command'}
 num=re.compile(r'[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?')
@@ -38,12 +38,12 @@ for mine,theirs in names.items():
     body=open(f,encoding='utf8').read().split('>',2)[2] if '<!--' in open(f,encoding='utf8').read()[:9] else open(f,encoding='utf8').read().split('>',1)[1]
     paths[mine]=' '.join(shape(t,dict(re.findall(r'([\w-]+)="([^"]*)"',a))) for t,a in re.findall(r'<(path|line|circle|ellipse|rect|polyline|polygon)\b([^>]*)>',body))
 with open('laptop/UiIcons.cs','w',encoding='utf8',newline='\n') as o:
-    o.write('// Made by scripts/icons.py from Lucide (ISC licence, https://lucide.dev). 24 by 24, drawn as lines.\nusing System.Collections.Generic;\nnamespace Sofa {\n  public static class Icons {\n    public static readonly Dictionary<string, string> All = new Dictionary<string, string> {\n')
+    o.write('// Made by scripts/icons.py from Lucide (ISC licence, https://lucide.dev). 24 by 24, drawn as lines.\nusing System.Collections.Generic;\nnamespace Lanora {\n  public static class Icons {\n    public static readonly Dictionary<string, string> All = new Dictionary<string, string> {\n')
     for k,v in paths.items(): o.write(f'      {{ "{k}", "{v}" }},\n')
     o.write('    };\n  }\n}\n')
-k='android/app/src/main/java/app/sofa/ui/IconPaths.kt'; os.makedirs(os.path.dirname(k),exist_ok=True)
+k='android/app/src/main/java/app/lanora/ui/IconPaths.kt'; os.makedirs(os.path.dirname(k),exist_ok=True)
 with open(k,'w',encoding='utf8',newline='\n') as o:
-    o.write('// Made by scripts/icons.py from Lucide (ISC licence, https://lucide.dev). 24 by 24, drawn as lines.\npackage app.sofa.ui\n\nval IconPaths: Map<String, String> = mapOf(\n')
+    o.write('// Made by scripts/icons.py from Lucide (ISC licence, https://lucide.dev). 24 by 24, drawn as lines.\npackage app.lanora.ui\n\nval IconPaths: Map<String, String> = mapOf(\n')
     for a,v in paths.items(): o.write(f'    "{a}" to "{v}",\n')
     o.write(')\n')
 print(len(paths),'icons')
