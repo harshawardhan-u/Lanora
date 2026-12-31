@@ -124,6 +124,22 @@ namespace Lanora {
         var before = Explorers(); System.Diagnostics.Process.Start("explorer.exe", "shell:Downloads"); var folder = WaitNew(before); Thread.Sleep(1500); { var clock = System.Diagnostics.Stopwatch.StartNew(); double off; do off = Different(see); while (off > 9 && clock.ElapsedMilliseconds < 5000); got.Add("a real folder window: " + (off <= 9 ? "yes" : "NO") + " (" + off.ToString("0.0") + ")"); } if (folder != IntPtr.Zero) Win.PostMessage(folder, 0x0010, IntPtr.Zero, IntPtr.Zero);
         Is(got.All(g => !g.Contains("NO")), "every new window shows up on the phone: " + string.Join(" ", got));
 
+        // A window is moved by the bar at its top, the way people do it on a laptop: tap, touch again, slide
+        System.Windows.Forms.Form win = null; stage.Invoke(new Action(() => { win = new System.Windows.Forms.Form { Text = "Lanora test", StartPosition = System.Windows.Forms.FormStartPosition.Manual, Location = new System.Drawing.Point(sw / 2 - 200, sh / 2 - 60), Size = new System.Drawing.Size(520, 300), ShowInTaskbar = false, TopMost = true }; win.Show(); }));
+        int qx = (pad.Left + pad.Right) / 2 + 150, qy = (pad.Top + pad.Bottom) / 2 + 100; Func<string, int, string> finger = (what, k) => "input motionevent " + what + " " + (qx - 66 * k) + " " + (qy - 42 * k) + "; "; string slide = finger("MOVE", 1) + finger("MOVE", 2) + finger("MOVE", 3) + finger("MOVE", 4) + finger("MOVE", 5) + "sleep 0.1; " + finger("UP", 5), tap = finger("DOWN", 0) + finger("UP", 0);
+        Func<string, string> play = script => {
+          bool full = false; stage.Invoke(new Action(() => { win.WindowState = System.Windows.Forms.FormWindowState.Normal; win.Location = new System.Drawing.Point(sw / 2 - 200, sh / 2 - 60); })); Thread.Sleep(700); RECT a, b; Win.GetWindowRect(win.Handle, out a); int tx = a.Left + 200, ty = a.Top + 18; Input.MoveTo(tx, ty); Thread.Sleep(300); if (!Win.Belongs(Win.RootAt(tx, ty), win.Handle)) throw new Exception("another window is in the way, so the test did not click");
+          Adb("shell \"" + script + "\""); Thread.Sleep(700); POINT p; Win.GetCursorPos(out p); Win.GetWindowRect(win.Handle, out b); stage.Invoke(new Action(() => full = win.WindowState == System.Windows.Forms.FormWindowState.Maximized));
+          return full ? "full screen" : Math.Abs(b.Left - a.Left) < 3 && Math.Abs(b.Top - a.Top) < 3 ? "stayed" + (tx - p.X > 30 ? ", pointer moved" : "") : tx - p.X > 30 && Math.Abs(a.Left - b.Left - (tx - p.X)) < 9 && Math.Abs(a.Top - b.Top - (ty - p.Y)) < 9 ? "moved with the pointer" : "moved, but not with the pointer";
+        };
+        var did = play(tap + finger("DOWN", 0) + slide); Is(did == "moved with the pointer", "tap, touch again, slide: the window " + did);
+        did = play(tap + "sleep 0.12; " + finger("DOWN", 0) + slide); Is(did == "moved with the pointer", "the same with a slower finger: the window " + did);
+        did = play(tap + finger("DOWN", 0) + "sleep 0.6; " + slide); Is(did == "moved with the pointer", "tap, touch again, wait, slide: the window " + did);
+        did = play(finger("DOWN", 0) + "sleep 0.6; " + slide); Is(did == "moved with the pointer", "hold, slide: the window " + did);
+        did = play(tap + tap); Is(did == "full screen", "two taps: the window went to " + did);
+        did = play(tap + "sleep 0.7; " + finger("DOWN", 0) + slide); Is(did == "stayed, pointer moved", "a tap, and later a slide: the window " + did);
+        stage.Invoke(new Action(() => win.Close())); Thread.Sleep(5000);
+
         Win.GetWindowRect(bar, out r); Is(r.Width < wide.Width / 2, "after a few seconds the bar is small: " + wide.Width + " → " + r.Width + " dots wide");
         // Dragged from the phone: hold, then slide
         Action<int, int> over = (x, y) => { Input.MoveTo(x, y); Thread.Sleep(350); if (!Win.Belongs(Win.RootAt(x, y), bar)) throw new Exception("another window is in the way, so the test did not click"); };

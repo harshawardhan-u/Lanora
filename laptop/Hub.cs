@@ -213,7 +213,7 @@ namespace Lanora {
       var b = m.S("b"); if (b != "right" && b != "middle") b = "left";
       if (Share.Stage == null && (m.S("a") == "down" || m.S("a") == "click" || m.S("a") == "dbl" || m.S("a") == "right" || m.S("a") == "wheel")) { POINT p; Win.GetCursorPos(out p); var under = Win.RootAt(p.X, p.Y); if (Win.Guarded(under)) { Explain(c, under); return; } }
       switch (m.S("a")) {
-        case "down": Input.Button(b, true); break;
+        case "down": if (b == "left" && m.ContainsKey("way")) Input.Grab(m.S("way"), within); else Input.Button(b, true); break; // with a "way": from the pad, to drag
         case "up": Input.Button(b, false); break;
         case "click": Input.Click(b); break;
         case "dbl": Input.Double(); break;

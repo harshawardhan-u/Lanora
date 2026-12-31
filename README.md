@@ -46,7 +46,8 @@ Phone and laptop must be on the same Wi-Fi, and the laptop must be on and unlock
 | Two-finger tap | Right click |
 | Three-finger tap | Middle click |
 | Two fingers slide | Scroll |
-| Hold, then slide | Drag |
+| Tap, touch again and slide | Drag, for example a window by the bar at its top |
+| Hold, then slide | Drag too |
 | Three fingers up, down, sideways | All windows, desktop, next app |
 
 The two buttons under the pad work like real ones: hold one and slide to drag. Touching the picture never clicks. There, two fingers zoom, one finger looks around, and a double tap goes back to following the action.

@@ -88,7 +88,7 @@ private class Ring(val at: Offset, val twice: Boolean) { var age = 0f }
 
 /**
  * The laptop's mouse pad, on the phone. Slide to move, tap to click, two fingers to scroll or for the right button,
- * hold and slide to drag, three fingers to switch windows. It never matters where on the pad the finger is.
+ * three fingers to switch windows. To drag: tap, touch again and slide, like on a laptop, or hold and slide. It never matters where on the pad the finger is.
  */
 @Composable fun Pad(s: Watching, able: Boolean, buttons: Boolean, speed: Float, hint: Boolean, modifier: Modifier = Modifier, used: () -> Unit = {}) {
     val feel = LocalHapticFeedback.current; val scope = rememberCoroutineScope(); val roll = remember { arrayOfNulls<Job>(1) }; val density = LocalDensity.current.density
@@ -113,19 +113,23 @@ private class Ring(val at: Offset, val twice: Boolean) { var age = 0f }
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = "Mouse pad" }.pointerInput(Unit) {
             val slop = 5.dp.toPx(); val far = 42.dp.toPx(); val hold = 380L
+            val soon = viewConfiguration.doubleTapTimeoutMillis; val close = 60.dp.toPx(); var tapped = 0L; var tapSpot = Offset.Zero // the last tap: a finger that comes back this soon and slides, drags
             awaitEachGesture {
                 val first = awaitFirstDown(); first.consume(); if (!may) return@awaitEachGesture
                 roll[0]?.cancel(); touchedNow(); alive = true; spots[first.id.value] = Glow(first.position)
+                val again = first.uptimeMillis - tapped < soon && (first.position - tapSpot).getDistance() < close; tapped = 0L; var lifted = first.uptimeMillis
+                fun grab(way: String) { Lanora.act("m", "a" to "down", "way" to way); feel.performHapticFeedback(HapticFeedbackType.LongPress); rings += Ring(first.position, false) }
                 var most = 1; var mode = ""; var travel = Offset.Zero; var keep = Offset.Zero; var pace = Offset.Zero; var lock = ""; var mid = first.position
                 while (true) {
                     val e = if (mode == "" && most == 1) withTimeoutOrNull((hold - (SystemClock.uptimeMillis() - first.uptimeMillis)).coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
-                    if (e == null) { mode = "drag"; Lanora.act("m", "a" to "down"); feel.performHapticFeedback(HapticFeedbackType.LongPress); rings += Ring(mid, false); continue }
+                    if (e == null) { mode = "drag"; grab(""); continue }
                     e.changes.forEach { c -> c.consume(); if (c.pressed) spots.getOrPut(c.id.value) { Glow(c.position) }.at = c.position else spots.remove(c.id.value)?.let { it.held = false; fading += it } }
-                    val down = e.changes.filter { it.pressed }; if (down.isEmpty()) break
+                    val down = e.changes.filter { it.pressed }; if (down.isEmpty()) { lifted = e.changes.maxOf { it.uptimeMillis }; break }
                     if (down.size > most) { most = down.size; travel = Offset.Zero }
                     val both = down.filter { it.previousPressed }; if (both.isEmpty()) continue
                     val d = both.fold(Offset.Zero) { a, c -> a + (c.position - c.previousPosition) } / both.size.toFloat(); val ms = (both[0].uptimeMillis - both[0].previousUptimeMillis).coerceAtLeast(1); mid = down.fold(Offset.Zero) { a, c -> a + c.position } / down.size.toFloat()
                     travel += d
+                    if (mode == "" && most == 1 && again && travel.getDistance() > slop) { mode = "drag"; grab(if (abs(travel.x) > abs(travel.y)) "x" else "y") }
                     if (mode == "drag") move(d, ms)
                     else if (most == 1) { if (mode == "" && travel.getDistance() > slop) mode = "move"; if (mode == "move") move(d, ms) }
                     else if (most == 2 && down.size == 2) {
@@ -137,7 +141,7 @@ private class Ring(val at: Offset, val twice: Boolean) { var age = 0f }
                     }
                 }
                 if (mode == "drag") Lanora.act("m", "a" to "up")
-                else if (mode == "") { if (most == 1) click("left", mid) else if (SystemClock.uptimeMillis() - first.uptimeMillis < 600) click(if (most == 2) "right" else "middle", mid) }
+                else if (mode == "") { if (most == 1) { click("left", mid); tapped = lifted; tapSpot = mid } else if (SystemClock.uptimeMillis() - first.uptimeMillis < 600) click(if (most == 2) "right" else "middle", mid) }
                 else if (mode == "scroll") roll[0] = scope.launch { // keeps rolling for a moment
                     var v = pace * 1000f; var rest = Offset.Zero; var last = 0L
                     while (v.getDistance() > 70f) withFrameNanos { t -> if (last != 0L) { val dt = (t - last) / 1e9f; rest = wheel(rest + v * dt, density, quick); v *= exp(-dt * 3.6f) }; last = t }
@@ -164,7 +168,7 @@ private class Ring(val at: Offset, val twice: Boolean) { var age = 0f }
             else if (!able) Txt("Mouse and keys are switched off on the laptop. You can still watch and press commands.", 15, room.soft, align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(24.dp).widthIn(max = 300.dp))
             else if (hint) BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) { val tall = maxHeight
                 if (tall > 170.dp && maxWidth > 190.dp) Column(Modifier.graphicsLayer { alpha = if (tick < 0 || spots.isEmpty()) 1f else .25f }.clip(RoundedCornerShape(16.dp)).background(room.panel.copy(alpha = .82f)).padding(18.dp, 13.dp), Arrangement.spacedBy(5.dp)) {
-                    listOf("Slide" to "move", "Tap" to "click", "Two fingers" to "scroll", "Two-finger tap" to "right click", "Hold, slide" to "drag").take(if (tall > 230.dp) 5 else 3).forEach { (a, b) -> Row { Txt(a, 14, room.ink, true, Modifier.widthIn(min = 112.dp)); Txt(b, 14, room.soft) } }
+                    listOf("Slide" to "move", "Tap" to "click", "Two fingers" to "scroll", "Two-finger tap" to "right click", "Tap twice, slide" to "drag").take(if (tall > 230.dp) 5 else 3).forEach { (a, b) -> Row { Txt(a, 14, room.ink, true, Modifier.widthIn(min = 112.dp)); Txt(b, 14, room.soft) } }
                 }
             }
         }

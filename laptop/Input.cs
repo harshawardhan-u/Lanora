@@ -60,8 +60,21 @@ namespace Lanora {
       Thread.Sleep(40);
     }
 
-    public static void Button(string which, bool down) { Send(Mouse(which == "right" ? (down ? 0x0008 : 0x0010) : which == "middle" ? (down ? 0x0020 : 0x0040) : down ? 0x0002 : 0x0004)); }
+    static long pressedAt = long.MinValue / 2; static POINT pressed;
+    static POINT Here() { if (Share.Stage != null) return Share.Stage.Cursor; POINT p; Win.GetCursorPos(out p); return p; }
+    public static void Button(string which, bool down) { if (down && which == "left") { pressedAt = Util.Now(); pressed = Here(); } Send(Mouse(which == "right" ? (down ? 0x0008 : 0x0010) : which == "middle" ? (down ? 0x0020 : 0x0040) : down ? 0x0002 : 0x0004)); }
     public static void Click(string which = "left") { Button(which, true); Thread.Sleep(35); Button(which, false); }
+    // Takes hold of something to drag it. Right after a click, Windows would take this press for the second half of a double click, and a window would fill the screen instead of moving.
+    // So the pointer steps a few dots aside first, across the way it is about to go ("x" or "y"): along an edge, never off it. When the way is not known yet, waiting a moment does it too.
+    public static void Grab(string way, RECT within) {
+      var p = Here(); long early = pressedAt + Win.GetDoubleClickTime() - Util.Now(); int wide = Win.GetSystemMetrics(36), tall = Win.GetSystemMetrics(37);
+      if (early >= 0 && Math.Abs(p.X - pressed.X) <= wide && Math.Abs(p.Y - pressed.Y) <= tall) {
+        if (way != "x" && way != "y" && early <= 250) Thread.Sleep((int)early + 15);
+        else if (way == "y") { int step = wide / 2 + 2; MoveBy(p.X + step < within.Right ? step : -step, 0, within); }
+        else { int step = tall / 2 + 2; MoveBy(0, p.Y + step < within.Bottom ? step : -step, within); }
+      }
+      Button("left", true);
+    }
     public static void Double() { Click(); Thread.Sleep(60); Click(); }
     public static void Wheel(int amount) { Send(Mouse(0x0800, 0, 0, amount)); }
     public static void WheelSideways(int amount) { Send(Mouse(0x01000, 0, 0, amount)); }
