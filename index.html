@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lanora</title>
+<meta name="description" content="Use your laptop from the sofa. Record something once, press it on your phone, and your laptop does it again. Also a mouse pad, keyboard and live screen. Free, for Windows and Android.">
+<meta name="theme-color" content="#0b0d12">
+<meta property="og:title" content="Lanora: your laptop, from the sofa">
+<meta property="og:description" content="Record something once on your laptop. Press it on your phone, and your laptop does it again while you watch.">
+<meta property="og:type" content="website">
+<link rel="icon" href="look/icon.png">
+<link rel="preload" href="look/anek.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="arrow" viewBox="0 0 16 20"><path d="M3 0v17l4.2-3.8 2.8 6.2 2.8-1.2-2.7-6 5.5-.2z"/></symbol>
+<symbol id="folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+<symbol id="film" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/></symbol>
+<symbol id="music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+<symbol id="image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21"/></symbol>
+<symbol id="laptop" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M2 20h20"/></symbol>
+<symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+<symbol id="down" viewBox="0 0 24 24"><path d="M12 15V3M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5"/></symbol>
+</defs></svg>
+
+<header><div class="wrap">
+<a class="logo" href="#top"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#arrow"/></svg>Lanora</a>
+<nav aria-label="Page"><a href="#how">How it works</a><a href="#does">What it does</a><a href="#safe">Safety</a><a href="#works">Works on</a><a href="#know">Good to know</a></nav>
+<a class="btn" href="#get">Download</a>
+</div></header>
+
+<main id="top">
+<section class="hero" id="hero">
+<svg class="room" viewBox="0 0 1440 860" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+<defs>
+<linearGradient id="wall" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#151b2b"/><stop offset="1" stop-color="#27314b"/></linearGradient>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#14275a"/><stop offset=".62" stop-color="#4a5aa8"/><stop offset="1" stop-color="#b889b8"/></linearGradient>
+<linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#5a4a52"/><stop offset="1" stop-color="#332c3a"/></linearGradient>
+</defs>
+<path fill="url(#wall)" d="M0 0h1440v860H0z"/>
+<g><path fill="#0f1524" d="M856 34h520v438H856z"/><path fill="url(#sky)" d="M872 50h238v406H872zM1122 50h238v406h-238z"/>
+<circle cx="1262" cy="136" r="34" fill="#fff1cf"/><circle cx="1248" cy="126" r="30" fill="#2a3c7c"/>
+<g fill="#e9efff"><circle cx="910" cy="96" r="2"/><circle cx="968" cy="150" r="1.6"/><circle cx="1042" cy="84" r="2.2"/><circle cx="1086" cy="190" r="1.5"/><circle cx="1158" cy="92" r="1.8"/><circle cx="1330" cy="214" r="1.8"/><circle cx="1186" cy="222" r="1.5"/></g>
+<path fill="#5b5f9c" d="M872 356q60-54 120-30t118-28v158H872zM1122 322q70-46 130-8t108-30v172h-238z"/><path fill="#2c3563" d="M872 404q80-44 150-14t88-20v86H872zM1122 400q60-40 126-12t112-24v92h-238z"/>
+<g fill="#ffd58a"><path d="M900 424h7v9h-7zM934 414h7v9h-7zM1010 420h7v9h-7zM1160 414h7v9h-7zM1226 420h7v9h-7zM1316 412h7v9h-7z"/></g></g>
+<path fill="#1b2338" d="M1376 0h64v760h-64zM796 0h60v620h-60z"/><path fill="#212b45" d="M1396 0h16v760h-16zM816 0h14v620h-14z"/>
+
+<path fill="url(#wood)" d="M0 716h1440v52H0z"/><path fill="#7a636a" d="M0 716h1440v5H0z"/><path fill="#1d1a28" d="M0 768h1440v92H0z"/>
+<g class="shelf" transform="translate(196 157)"><path fill="#3a4a78" d="M118 470h26v90h-26z"/><path fill="#8a5a6c" d="M148 486h20v74h-20z"/><path fill="#c98f5a" d="M172 478h24v82h-24z"/><path fill="#4f6f86" d="m204 560 24-84 20 6-24 78z"/><path fill="#6b5b93" d="M288 520h38l-6 40h-26z"/><path fill="#4b8068" d="M306 522q-36-22-34-62 28 16 34 54 0-46 30-66 6 42-22 74z"/></g>
+<path fill="#2d3f73" d="M-20 860V730q0-54 58-54h148q62 0 62 58v126z"/><path fill="#3b5190" d="M-20 730q0-54 58-54h148q62 0 62 58-8-32-62-32H38q-46 0-58 28z"/>
+</svg>
+<div class="light"></div>
+<div class="wrap">
+<div class="words">
+<h1>Your laptop, from the sofa</h1>
+<p>Do something once on your laptop. Press it on your phone, and your laptop does it again while you watch.</p>
+<div class="go"><a class="btn" id="first" href="#get"><svg class="i" aria-hidden="true"><use href="#down"/></svg><span>Download free</span></a><a class="btn quiet" href="#how">See how it works</a></div>
+<small>For Windows laptops and Android phones. No account.</small>
+</div>
+<div class="stage">
+<div class="laptop" role="img" aria-label="A laptop on a table. It reacts to the phone next to it.">
+<div class="lid"><div id="screen">
+<div class="win on" id="w-files"><div class="bar">Downloads<i></i></div><ul class="files"><li>Holiday photos<span>Today</span></li><li>Train ticket<span>Today</span></li><li>Recipe book<span>Monday</span></li><li>Old songs<span>Sunday</span></li><li>School forms<span>4 Dec</span></li></ul></div>
+<div class="win" id="w-photos"><div class="bar">Family photos<i></i></div><div class="photos" id="photos"></div></div>
+<div class="win music" id="w-music"><svg class="cover" viewBox="0 0 100 100"><path fill="#ff9cc2" d="M0 0h100v100H0z"/><circle cx="50" cy="58" r="30" fill="#ffc05c"/><path fill="#7448e0" d="M0 68q25-18 50 0t50 0v32H0z"/><path fill="#4b2b78" d="M0 82q25-14 50 0t50 0v18H0z"/></svg><div><strong>Evening mix</strong><em>Playing on the laptop</em><div class="beat"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div></div>
+<div class="win film" id="w-film"><svg viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice"><defs><linearGradient id="dusk" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#3a1d4f"/><stop offset=".6" stop-color="#d4574f"/><stop offset="1" stop-color="#ffb65c"/></linearGradient></defs><path fill="url(#dusk)" d="M0 0h160v100H0z"/><circle cx="104" cy="50" r="17" fill="#ffe2a0"/><path fill="#8c3350" d="M0 66q40-20 82-4t78-10v48H0z"/><path fill="#4d1f3d" d="M0 82q50-22 96-4t64-6v28H0z"/><g fill="#21102a"><path d="M36 84q3-10 1-19l-8-8h3l7 5 6-7h3l-6 10q0 10 4 19z"/><ellipse cx="40" cy="54" rx="17" ry="4.6"/><ellipse cx="33" cy="50" rx="10" ry="3.6"/><path d="M66 34q3-3 5 0 2-3 5 0-3-1-5 2-2-3-5-2zM76 27q2-2 4 0 2-2 4 0-2-1-4 2-2-3-4-2z"/></g></svg><div></div></div>
+<div class="dock"><b data-open="files" style="background:#f3b13f"><svg class="i"><use href="#folder"/></svg></b><b data-open="film" style="background:#ef5e4a"><svg class="i"><use href="#film"/></svg></b><b data-open="music" style="background:#9a5be8"><svg class="i"><use href="#music"/></svg></b><b data-open="photos" style="background:#3f8fe8"><svg class="i"><use href="#image"/></svg></b></div>
+<div id="pt"><svg viewBox="0 0 16 20"><use href="#arrow"/></svg></div>
+</div></div><div class="base"></div><div class="shade"></div>
+</div>
+<div class="phone"><div class="face">
+<p class="now" id="now" aria-live="polite">Living room laptop</p>
+<div class="tiles" id="tiles"></div>
+<div class="pad" id="pad"><i></i>Slide here. Tap to click</div>
+</div></div>
+</div>
+</div>
+</section>
+
+<section class="frost band" id="how"><div class="wrap">
+<h2>Teach it once</h2>
+<p class="lead">A command is anything you can do with the mouse and keyboard: open a folder, start your music, print the last file.</p>
+<ol class="steps">
+<li><div class="shot"><img src="look/record.webp" alt="A small window lists each step: open File Explorer, click Downloads, open Holiday photos." width="395" height="453" style="width:min(300px,82%)"></div><h3>Record</h3><p>Press Record and do it the normal way. Lanora writes down each step. Passwords are never saved.</p></li>
+<li><div class="shot"><img class="near" src="look/name.webp" alt="The command gets a name, a colour and a picture." width="950" height="683"></div><h3>Name it</h3><p>Give it a name, a colour and a picture. Remove any step that does not belong.</p></li>
+<li><div class="shot" style="place-items:start center"><img src="look/home.webp" alt="The phone shows the commands as coloured buttons." width="540" height="1077" style="width:230px;margin-top:38px;border:6px solid #0a0c11;border-radius:26px"></div><h3>Press it</h3><p>It is on your phone right away. Your laptop does it, and you see it live. If something looks different than before, Lanora asks you instead of guessing.</p></li>
+</ol>
+</div></section>
+
+<section class="band" id="does"><div class="wrap">
+<h2>And when you want the whole laptop</h2>
+<p class="lead">Your phone is its mouse pad, its keyboard and its screen.</p>
+<div class="grid">
+<article class="card big pad-card"><h3>A mouse pad you already know</h3><p>Slow is exact, fast goes far.</p>
+<dl class="moves"><div><dt>Tap</dt><dd>Click</dd></div><div><dt>Two-finger tap</dt><dd>Right click</dd></div><div><dt>Two fingers slide</dt><dd>Scroll</dd></div><div><dt>Hold, then slide</dt><dd>Drag</dd></div><div><dt>Three fingers up</dt><dd>All windows</dd></div><div><dt>Three fingers sideways</dt><dd>Next app</dd></div></dl>
+<img class="device" src="look/control.webp" alt="The phone shows the live laptop screen above a mouse pad and keys." width="540" height="1077"></article>
+<article class="card own"><h3>Arrange it your way</h3><p>Move every panel, resize it, hide it or make it see-through. Upright and sideways are remembered separately.</p><img class="device" src="look/arrange.webp" alt="The panels of the control screen can be dragged and resized." width="540" height="1077"></article>
+<article class="card tv"><h3>On your TV</h3><p>Put Lanora on an Android TV or Google TV too. The TV shows only the laptop, and your phone stays the mouse pad.</p><div class="screen"><img src="look/desk.webp" alt="The laptop’s screen fills the TV." width="960" height="540"></div></article>
+<article class="card big ready"><h3>Always there when you sit down</h3><p>Two switches on the front page: stay awake, and start with Windows. If Windows keeps phones out, a Fix button repairs it.</p><img class="window" src="look/laptop.webp" alt="Lanora on the laptop, with commands and the switches Stay awake and Start with Windows." width="1300" height="875"></article>
+<article class="card big mirror"><h3>Your phone on the laptop</h3><p>It also works the other way round. Open your phone’s screen in a small window on the laptop. The phone asks you every time.</p><div class="ask"><b>Show this phone on “Living room laptop”?</b><span>No</span><span>Continue</span></div><div class="mini" aria-hidden="true"><div>My phone<i></i></div><div class="wall"><strong>9:30</strong><div class="apps"></div></div></div></article>
+<article class="card pair"><h3>Two laptops, one app</h3><p>Press the laptop’s name at the top and switch. Each has its own commands.</p><div class="duo"><div><svg class="i" aria-hidden="true"><use href="#laptop"/></svg>Living room<span>in use</span></div><div><svg class="i" aria-hidden="true"><use href="#laptop"/></svg>Office</div></div></article>
+</div>
+</div></section>
+
+<section class="safe band" id="safe"><div class="wrap">
+<div><h2>It stays in your home</h2><p class="lead" style="color:#c3d0ee">To add a phone, both screens show the same number, and you say yes on both. That way nobody can sit in between.</p>
+<div class="match" aria-label="Example: both screens show 196 022"><div>Laptop<strong>196 022</strong></div><span aria-hidden="true">=</span><div>Phone<strong>196 022</strong></div></div></div>
+<ul class="facts">
+<li><b>No account, no cloud</b><span>The phone talks straight to the laptop, over your own Wi-Fi. The connection is encrypted.</span></li>
+<li><b>You always see it</b><span>A small bar with a Stop button is on the laptop whenever a phone watches or moves the mouse.</span></li>
+<li><b>Passwords are never recorded</b><span>When a command needs one, your phone asks you for it.</span></li>
+<li><b>You decide how much</b><span>Switch off “Phones may use the whole laptop”, and phones can only press your commands.</span></li>
+<li><b>Anyone can check the code</b><span>All of it is public on <a href="https://github.com/harshawardhan-u/Lanora">GitHub</a>.</span></li>
+</ul>
+</div></section>
+
+<section class="band" id="works"><div class="wrap">
+<h2>Works on</h2>
+<table>
+<tr><td>Windows 11</td><td class="yes">Yes</td><td>Made and tested on it.</td></tr>
+<tr><td>Windows 10</td><td class="soon">Should work</td><td>Version 2004 or newer, 64-bit. Not tested yet.</td></tr>
+<tr><td>Android phones and tablets</td><td class="yes">Yes</td><td>Android 8 or newer.</td></tr>
+<tr><td>Android TV and Google TV</td><td class="soon">New</td><td>Android 8 or newer. Still being tried on real TVs.</td></tr>
+<tr><td>iPhone and iPad</td><td class="no">Not yet</td><td>There is no iPhone app.</td></tr>
+<tr><td>Mac and Linux laptops</td><td class="no">No</td><td>Only Windows laptops can be used from the phone.</td></tr>
+</table>
+</div></section>
+
+<section class="get band" id="get"><div class="wrap">
+<h2>Get Lanora</h2>
+<p class="lead">Start with the laptop. It shows a code, and scanning that code brings the app to your phone. Version 0.7.5, free.</p>
+<p class="note">You are on an iPhone or iPad. Lanora has no app for it yet, but you can download the laptop part later on your Windows laptop.</p>
+<div class="two">
+<div class="box" id="win"><svg class="i" aria-hidden="true"><use href="#laptop"/></svg><h3>On your Windows laptop</h3><p>Install it, then press “Make it ready”. Windows asks once whether phones may connect. Press Yes.</p>
+<a class="btn" href="download/LanoraSetup.exe" download><svg class="i" aria-hidden="true"><use href="#down"/></svg>Download for Windows</a><small>4.6 MB</small>
+<details><summary>Windows or the browser warns me</summary><p>Lanora is new and not signed by a paid certificate yet, so Windows does not know it. The message says “Windows protected your PC”. It appears for every new program like this, and it does not mean that something bad was found.</p><p>If you got the file from this page, press “More info” and then “Run anyway”. If you are not sure, do not run it: check the file first.</p></details>
+<details><summary>Check the file first</summary><p>Its SHA-256 fingerprint must be exactly this:</p><p><code>5AF6B05C308318DDE213BDEE0C43DF9BBD7B9E867FD664177759D1CD752F8603</code></p><p>To see the one of your file, open PowerShell in your Downloads folder and type <code>Get-FileHash LanoraSetup.exe</code></p></details>
+<details><summary>I pressed No when Windows asked</summary><p>Nothing is broken. Open Lanora and press “Fix” next to “Phones are kept out”. Windows asks again.</p></details></div>
+<div class="box" id="droid"><svg class="i" aria-hidden="true"><use href="#phone"/></svg><h3>On your Android phone</h3><p>Easiest: on the laptop press “Add your phone or TV” and scan the code. If the app is there already, the code just opens it.</p>
+<a class="btn" href="download/Lanora.apk" download><svg class="i" aria-hidden="true"><use href="#down"/></svg>Download for Android</a><small>1.9 MB. Coming to the Play Store later.</small>
+<details><summary>How do I install it?</summary><p>Open the downloaded file and press Install. The first time, Android asks whether your browser may install apps. Allow it, go back, and press Install.</p></details>
+<details><summary>How do I put it on my TV?</summary><p>Install the free app “Downloader” from the TV’s Play Store. On the laptop press “Add your phone or TV”, and type the TV address you see there into Downloader.</p></details>
+<details><summary>Check the file first</summary><p>SHA-256: <code>20FC850FE624317E0C06FDF4FAC7A331197FF4DC734667DA59E56D2BBCBDE887</code></p></details></div>
+</div>
+</div></section>
+
+<section class="band" id="know"><div class="wrap">
+<h2>Good to know</h2>
+<ul class="know">
+<li><b>The laptop must be on and unlocked</b><span>A sleeping laptop cannot hear your phone. “Stay awake” keeps it ready. Closing the lid still sends it to sleep.</span></li>
+<li><b>Same Wi-Fi</b><span>Phone and laptop must be in the same network. Lanora does not work over the internet, on purpose.</span></li>
+<li><b>Netflix, Hotstar and others</b><span>These apps do not allow their films to be sent from a laptop: the picture would be black. Lanora offers to open the film on your phone or TV instead.</span></li>
+<li><b>Some windows say no</b><span>Windows lets no other program click in windows that run as administrator, such as Task Manager. The pointer still moves past them.</span></li>
+<li><b>Guest and hotel Wi-Fi</b><span>Many of these keep devices apart from each other. Then the phone cannot find the laptop. Your phone’s own hotspot usually works.</span></li>
+<li><b>Removing it</b><span>Uninstall Lanora like any other app. It asks whether to delete your commands too.</span></li>
+</ul>
+</div></section>
+</main>
+<footer><div class="wrap"><a class="logo" href="#top"><svg viewBox="0 0 16 20" aria-hidden="true"><use href="#arrow"/></svg>Lanora</a><a href="https://github.com/harshawardhan-u/Lanora">Code on GitHub</a><a href="https://github.com/harshawardhan-u/Lanora/issues">Tell us about a problem</a><span>Font: Anek by Ek Type. Icons: Lucide.</span></div></footer>
+<script src="site.js"></script>
+</body>
+</html>
